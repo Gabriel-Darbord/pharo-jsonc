@@ -21,7 +21,8 @@ Class {
 		'objectPadding',
 		'arrayPadding',
 		'trailingCommas',
-		'multiline'
+		'multiline',
+		'keyQuote'
 	],
 	#category : 'JSONC-Writing',
 	#package : 'JSONC',
@@ -112,6 +113,20 @@ JSONCStyle >> initialize [
 ]
 
 { #category : 'accessing' }
+JSONCStyle >> keyQuote [
+	"Answer the quote around a key. Without one of its own, it is the one around the strings."
+
+	^ keyQuote ifNil: [ self quote ]
+]
+
+{ #category : 'accessing' }
+JSONCStyle >> keyQuote: aCharacter [
+	"Only JSON5 has another one than the double quote."
+
+	language isJSON5 ifTrue: [ keyQuote := aCharacter ]
+]
+
+{ #category : 'accessing' }
 JSONCStyle >> language [
 
 	^ language
@@ -121,9 +136,7 @@ JSONCStyle >> language [
 JSONCStyle >> language: aLanguage [
 
 	language := aLanguage.
-	quote := aLanguage isJSON5
-		         ifTrue: [ $' ]
-		         ifFalse: [ $" ].
+	quote := keyQuote := nil.
 	quotesKeys := aLanguage isJSON5 not.
 	trailingCommas := aLanguage isJSON5
 ]
@@ -173,8 +186,13 @@ JSONCStyle >> onOneLine [
 
 { #category : 'accessing' }
 JSONCStyle >> quote [
+	"Answer the quote around a string. Without one of its own, it is the one around the keys."
 
-	^ quote
+	^ quote ifNil: [
+			  keyQuote ifNil: [
+					  language isJSON5
+						  ifTrue: [ $' ]
+						  ifFalse: [ $" ] ] ]
 ]
 
 { #category : 'accessing' }

@@ -58,7 +58,7 @@ Each edit answers the changes of the text, as `JSONCTextEdit` objects with a `st
 
 ## How new text looks
 
-New text looks like the text around it: the indentation, the line ends, the spaces after a colon and in brackets, an array on one line or on several, the comma after the last entry, commas at the start of the lines. In JSON5, it also takes the quotes and the keys without quotes of its neighbours.
+New text looks like the text around it: the indentation, the line ends, the spaces after a colon and in brackets, an array on one line or on several, the comma after the last entry, commas at the start of the lines. In JSON5, it also takes the quotes and the keys without quotes of its neighbours. The quotes of the keys and of the strings can be different. When the text shows only one of the two, new text uses it for both.
 
 ## Which comments go with an entry
 

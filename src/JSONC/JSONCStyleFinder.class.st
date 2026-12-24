@@ -75,6 +75,15 @@ JSONCStyleFinder >> maximumNodes [
 ]
 
 { #category : 'private' }
+JSONCStyleFinder >> quoteAt: aPosition [
+	"Answer the quote that starts here, or nil."
+
+	| character |
+	character := text at: aPosition.
+	^ ('"''' includes: character) ifTrue: [ character ]
+]
+
+{ #category : 'private' }
 JSONCStyleFinder >> spacesFrom: first to: last [
 	"Answer the text when it is only spaces and tabs, else nil."
 
@@ -96,10 +105,9 @@ JSONCStyleFinder >> takeCommaBetween: anEntry and: anotherEntry [
 JSONCStyleFinder >> takeFrom: aNode [
 	"Take the quotes and the colon of a member, and the quotes of a string."
 
-	| first |
 	aNode valueNode == aNode ifFalse: [ self takeFromMember: aNode ].
-	first := aNode valueNode ifNil: [ ^ self ] ifNotNil: [ :value | text at: value start ].
-	(first == $" or: [ first == $' ]) ifTrue: [ self find: #quote do: [ style quote: first ] ]
+	aNode valueNode ifNotNil: [ :value |
+		(self quoteAt: value start) ifNotNil: [ :quote | self find: #quote do: [ style quote: quote ] ] ]
 ]
 
 { #category : 'finding' }
@@ -121,9 +129,10 @@ JSONCStyleFinder >> takeFromContainer: aContainer [
 { #category : 'finding' }
 JSONCStyleFinder >> takeFromMember: aMember [
 
-	| first between |
-	first := text at: aMember start.
-	self find: #quotesKeys do: [ style quotesKeys: (first == $" or: [ first == $' ]) ].
+	| quote between |
+	quote := self quoteAt: aMember start.
+	self find: #quotesKeys do: [ style quotesKeys: quote isNotNil ].
+	quote ifNotNil: [ self find: #keyQuote do: [ style keyQuote: quote ] ].
 	aMember valueNode ifNil: [ ^ self ].
 	between := text copyFrom: aMember keyStop + 1 to: aMember valueNode start - 1.
 	(between allSatisfy: [ :each | each == $: or: [ each == Character space or: [ each == Character tab ] ] ]) ifTrue: [

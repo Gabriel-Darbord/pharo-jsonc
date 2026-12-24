@@ -78,6 +78,18 @@ JSONCEditLayoutTest >> testANewEntryLooksLikeItsNeighbours [
 ]
 
 { #category : 'tests' }
+JSONCEditLayoutTest >> testANewNameHasTheQuotesOfTheKey [
+
+	self
+		change: '{"a": ''x'', ''b'': ["y"]}'
+		in: JSONCLanguage json5
+		with: [ :document |
+				document rename: 'a' to: 'c'.
+				document rename: 'b' to: 'it''s' ]
+		gives: '{"c": ''x'', ''it\''s'': ["y"]}'
+]
+
+{ #category : 'tests' }
 JSONCEditLayoutTest >> testANewNameKeepsTheQuotes [
 
 	self
@@ -216,6 +228,44 @@ JSONCEditLayoutTest >> testQuotesOfJSON5 [
   other: ''it is'',
   ''two words'': NaN,
 }'
+]
+
+{ #category : 'tests' }
+JSONCEditLayoutTest >> testQuotesOfTheKeysOfJSON5 [
+	"The keys and the strings can have different quotes. Without a string to look at, a new one gets the quotes of the keys."
+
+	| add |
+	add := [ :document | document at: 'new' put: 'v' ].
+	self
+		change: '{"a": 1}'
+		in: JSONCLanguage json5
+		with: add
+		gives: '{"a": 1, "new": "v"}'.
+	self
+		change: '{"a": 1, "b": [true]}'
+		in: JSONCLanguage json5
+		with: add
+		gives: '{"a": 1, "b": [true], "new": "v"}'.
+	self
+		change: '{"a": ''x''}'
+		in: JSONCLanguage json5
+		with: add
+		gives: '{"a": ''x'', "new": ''v''}'.
+	self
+		change: '{''a'': "x"}'
+		in: JSONCLanguage json5
+		with: add
+		gives: '{''a'': "x", ''new'': "v"}'.
+	self
+		change: '{"a": ''x'', "b": 1}'
+		in: JSONCLanguage json5
+		with: add
+		gives: '{"a": ''x'', "b": 1, "new": ''v''}'.
+	self
+		change: '{a: 1}'
+		in: JSONCLanguage json5
+		with: add
+		gives: '{a: 1, new: ''v''}'
 ]
 
 { #category : 'tests' }

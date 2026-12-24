@@ -139,7 +139,7 @@ JSONCRenderer >> keyTextOf: anItem style: aStyle [
 			| first |
 			first := self text at: anItem entry start.
 			aStyle quotesKeys: (first == $" or: [ first == $' ]).
-			aStyle quotesKeys ifTrue: [ aStyle quote: first ] ].
+			aStyle quotesKeys ifTrue: [ aStyle keyQuote: first ] ].
 	^ (JSONCWriter on: aStyle) writeKey: anItem key
 ]
 

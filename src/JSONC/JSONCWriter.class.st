@@ -158,7 +158,7 @@ JSONCWriter >> putKey: aString [
 
 	aString isString ifFalse: [ self signal: 'Expected a string as a key, not ' , aString printString ].
 	(style quotesKeys or: [ (aString includes: $\) or: [ (JSONCLanguage isIdentifier: aString) not ] ])
-		ifTrue: [ self putString: aString ]
+		ifTrue: [ self putString: aString quote: style keyQuote ]
 		ifFalse: [ stream nextPutAll: aString ]
 ]
 
@@ -188,8 +188,12 @@ JSONCWriter >> putObject: aDictionary [
 { #category : 'visiting' }
 JSONCWriter >> putString: aString [
 
-	| quote |
-	quote := style quote.
+	self putString: aString quote: style quote
+]
+
+{ #category : 'private' }
+JSONCWriter >> putString: aString quote: quote [
+
 	stream nextPut: quote.
 	aString do: [ :character |
 			(character == quote or: [ character == $\ ])
