@@ -31,4 +31,4 @@ A `JSONCFileError` says why, and the file stays as it was:
 - The file is a symbolic link, or has several hard links. A rename would cut the link. Give the name of the real file.
 - The file or its directory cannot be written.
 
-`saveTo: aFile` writes another file, over the one that is there. From then on, it is the file of the document.
+`saveTo: aFile` writes another file, over the one that is there. From then on, it is the file of the document. When it cannot be written, the document keeps the file it had.

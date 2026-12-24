@@ -367,10 +367,10 @@ JSONCDocument >> rename: aPath to: aString [
 ]
 
 { #category : 'private' }
-JSONCDocument >> replaceFile: oldBytes [
+JSONCDocument >> replace: aFileReference holding: oldBytes [
 
-	(JSONCFile on: file) replace: oldBytes with: self utf8Contents.
-	savedText := tree text
+	(JSONCFile on: aFileReference) replace: oldBytes with: self utf8Contents.
+	self file: aFileReference text: tree text
 ]
 
 { #category : 'writing' }
@@ -378,15 +378,14 @@ JSONCDocument >> save [
 	"Replace the file I was read from, in one step. When another program changed it meanwhile, signal a JSONCFileError and write nothing."
 
 	file ifNil: [ JSONCFileError signal: 'Expected a document that has a file. Send saveTo: with one' ].
-	self replaceFile: (savedText ifNotNil: [ :text | JSONCUTF8 encode: text ])
+	self replace: file holding: (savedText ifNotNil: [ :text | JSONCUTF8 encode: text ])
 ]
 
 { #category : 'writing' }
 JSONCDocument >> saveTo: aFileReference [
-	"Write a file, over the one that is there. It is my file from now on."
+	"Write a file, over the one that is there. It is my file from now on. When it cannot be written, I keep the file I have."
 
-	file := aFileReference.
-	self replaceFile: nil
+	self replace: aFileReference holding: nil
 ]
 
 { #category : 'accessing' }

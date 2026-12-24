@@ -52,6 +52,20 @@ JSONCFileTest >> testAFileInMemory [
 ]
 
 { #category : 'tests' }
+JSONCFileTest >> testAFileThatCannotBeWrittenIsNotKept [
+
+	| file document |
+	file := self fileWith: '{"a": 1}'.
+	document := JSONCDocument fromFile: file.
+	document at: 'a' put: 2.
+	self should: [ document saveTo: directory / 'missing' / 'new.json' ] raise: JSONCFileError.
+	self assert: document file equals: file.
+	self assert: document hasChanges.
+	document save.
+	self assert: (self contentsOf: file) equals: '{"a": 2}'
+]
+
+{ #category : 'tests' }
 JSONCFileTest >> testKeepsThePermissions [
 
 	| file document |
