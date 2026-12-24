@@ -51,6 +51,7 @@ Rules:
 - In a move, the second path is the one after the entry went away. This matters inside one array.
 - A move over a key that is there replaces its value, and keeps its place.
 - When a key is there twice, its last value counts. An edit of this key takes the other ones away.
+- 0 and -0 are different values, as in the [reader](reading.md). Only the `test` of a JSON Patch says that they are equal.
 - An error is a `JSONCEditError`, and the document stays as it was.
 
 Each edit answers the changes of the text, as `JSONCTextEdit` objects with a `start`, a `stop` and a `text`. An editor can apply them to its own copy.

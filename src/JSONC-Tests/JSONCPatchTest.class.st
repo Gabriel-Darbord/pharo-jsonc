@@ -181,3 +181,11 @@ JSONCPatchTest >> testUpdatesToAValue [
   "b": {"c": 3}
 }'
 ]
+
+{ #category : 'tests - apply' }
+JSONCPatchTest >> testZeroIsEqualToMinusZero [
+	"RFC 6902 compares the numbers by their value."
+
+	self assert: '[0, -0]' patched: '[{"op": "test", "path": "", "value": [-0, 0]}]' gives: '[0, -0]'.
+	self assert: '[0]' refuses: '[{"op": "test", "path": "/0", "value": 1}]' saying: 'Expected another value'
+]

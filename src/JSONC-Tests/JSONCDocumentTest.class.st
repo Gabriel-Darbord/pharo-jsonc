@@ -256,3 +256,15 @@ JSONCDocumentTest >> testTheSameValueIsNoEdit [
 				  (#b -> 2).
 				  (#a -> 1) } as: Dictionary))
 ]
+
+{ #category : 'tests' }
+JSONCDocumentTest >> testTheSignOfZeroIsAChange [
+
+	| document |
+	document := JSONCDocument fromString: '[0, -0]'.
+	self assert: (document at: 1 put: Float negativeZero) size equals: 1.
+	self assert: (document at: 2 put: 0) size equals: 1.
+	self assert: document value printString equals: #( -0.0 0 ) printString.
+	self assertEmpty: (document at: 1 put: Float negativeZero).
+	self assertEmpty: (document at: 2 put: 0.0)
+]

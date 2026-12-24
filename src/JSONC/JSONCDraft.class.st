@@ -364,7 +364,7 @@ JSONCDraft >> replace: aPath with: anObject [
 { #category : 'patching' }
 JSONCDraft >> test: aPath is: anObject [
 
-	(JSONCCanonicalWriter is: (self at: aPath) sameAs: anObject) ifFalse: [
+	(JSONCCanonicalWriter is: (self at: aPath) equalTo: anObject) ifFalse: [
 		JSONCEditError signal: 'Expected another value' at: (self pathFrom: aPath) ]
 ]
 
