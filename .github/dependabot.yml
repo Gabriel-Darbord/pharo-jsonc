@@ -1,0 +1,17 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+  # The programs that the library is compared with. A new version can change an answer.
+  - package-ecosystem: npm
+    directory: /checks
+    schedule:
+      interval: monthly
+    groups:
+      checks:
+        patterns: ["*"]

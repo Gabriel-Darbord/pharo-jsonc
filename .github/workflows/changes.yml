@@ -1,0 +1,35 @@
+name: Changes
+on:
+  workflow_call:
+    outputs:
+      pharo:
+        description: Run the Pharo checks when a file that they read changed.
+        value: ${{ jobs.changes.outputs.pharo }}
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      pharo: ${{ steps.paths.outputs.pharo }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: paths
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          run=true
+          if git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            files=$(git diff --no-renames --name-only "$BASE" "$GITHUB_SHA")
+            # The checks run the examples of README.md and docs/, so these two are not on the list.
+            if ! grep -qvE '^(CHANGELOG\.md|LICENSE|licenses/.*)$' <<< "$files"; then
+              run=false
+            fi
+          fi
+          echo "pharo=$run" >> "$GITHUB_OUTPUT"

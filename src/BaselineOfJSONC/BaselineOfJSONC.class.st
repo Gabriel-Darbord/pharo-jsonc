@@ -10,7 +10,7 @@ My groups:
 
 - `Core`: the library alone, which depends on no other project.
 - `default`: the library and its page in the inspector, which needs the Spec of a normal Pharo image.
-- `JSONPath`: the library, and edits at the places that a JSONPath selects. It loads pharo-jsonpath.
+- `Matching`: this, and edits at the places that a JSONPath selects. It loads pharo-jsonpath.
 - `Tests`: all of this with its SUnit tests.
 - `Checks`: the image side of the comparisons with other programs, in the directory `checks`.
 - `Benchmark`: the measures of time, with NeoJSON to compare.
@@ -47,8 +47,8 @@ BaselineOfJSONC >> baseline: spec [
 		spec
 			group: 'Core' with: #( 'JSONC' );
 			group: 'default' with: #( 'Core' 'JSONC-Inspector' );
-			group: 'JSONPath' with: #( 'JSONC-JSONPath' );
+			group: 'Matching' with: #( 'default' 'JSONC-JSONPath' );
 			group: 'Tests' with: #( 'JSONC-Tests' 'JSONC-Inspector-Tests' 'JSONC-JSONPath-Tests' );
 			group: 'Checks' with: #( 'JSONC-Checks' );
-			group: 'Benchmark' with: #( 'JSONC-Checks' 'NeoJSON' ) ]
+			group: 'Benchmark' with: #( 'Checks' 'NeoJSON' ) ]
 ]
