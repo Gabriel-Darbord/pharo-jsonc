@@ -33,6 +33,16 @@ JSONCLayout >> afterLastLineEndIn: aString [
 ]
 
 { #category : 'line ends' }
+JSONCLayout >> endOfLineAt: aPosition [
+	"Answer the place of the last character before the line end."
+
+	| index |
+	index := aPosition.
+	[ index <= text size and: [ (self isLineEnd: (text at: index)) not ] ] whileTrue: [ index := index + 1 ].
+	^ index - 1
+]
+
+{ #category : 'line ends' }
 JSONCLayout >> fromFirstLineEndIn: aString [
 
 	^ aString copyFrom: (aString findFirst: [ :each | self isLineEnd: each ]) to: aString size
@@ -77,6 +87,7 @@ JSONCLayout >> indentationIn: aContainer [
 	aContainer children isEmpty ifTrue: [ ^ nil ].
 	(self isMultiline: aContainer) ifFalse: [ ^ nil ].
 	(self startsLine: aContainer children first start) ifFalse: [ ^ nil ].
+	(self isInComment: (self startOfLineAt: aContainer start)) ifTrue: [ ^ nil ].
 	outside := self indentationAt: aContainer start.
 	inside := self indentationAt: aContainer children first start.
 	^ (inside size > outside size and: [ inside beginsWith: outside ]) ifTrue: [ inside allButFirst: outside size ]
@@ -94,6 +105,15 @@ JSONCLayout >> initializeTree: aTree [
 
 	tree := aTree.
 	text := aTree text
+]
+
+{ #category : 'testing' }
+JSONCLayout >> isInComment: aPosition [
+	"The first character of a comment is not inside it."
+
+	| index |
+	index := (tree indexOfCommentAfter: aPosition) - 1.
+	^ index > 0 and: [ (tree comments at: index) stop >= aPosition ]
 ]
 
 { #category : 'line ends' }

@@ -48,6 +48,7 @@ JSONCCheck >> answer: aName to: aRequest in: answer [
 	aName = 'read' ifTrue: [ ^ self read: aRequest in: answer ].
 	aName = 'broken' ifTrue: [ ^ self readBroken: aRequest in: answer ].
 	aName = 'edit' ifTrue: [ ^ self edit: aRequest in: answer ].
+	aName = 'format' ifTrue: [ ^ self format: aRequest in: answer ].
 	aName = 'bytes' ifTrue: [ ^ self copyBytes: aRequest in: answer ].
 	aName = 'patch' ifTrue: [ ^ self patch: aRequest in: answer ].
 	aName = 'write' ifTrue: [ ^ self write: aRequest in: answer ].
@@ -141,14 +142,68 @@ JSONCCheck >> describeProblem: aProblem [
 JSONCCheck >> edit: aRequest in: answer [
 	"Answer the text after each step. A step that is an error has its message there, and changes nothing."
 
-	| document |
-	document := JSONCDocument fromUTF8: (self bytesOf: aRequest) reader: reader.
+	| document bytes |
+	bytes := self bytesOf: aRequest.
+	document := (aRequest at: 'broken' ifAbsent: [ false ])
+		            ifTrue: [ JSONCDocument fromBrokenUTF8: bytes reader: reader ]
+		            ifFalse: [ JSONCDocument fromUTF8: bytes reader: reader ].
 	answer at: 'texts' put: ((aRequest at: 'steps') collect: [ :step |
 				 [
 					 self make: step in: document.
 					 document contents ]
 					 on: JSONCEditError
 					 do: [ :error | self describe: error ] ])
+]
+
+{ #category : 'private' }
+JSONCCheck >> format: aTree as: aRequest [
+
+	| formatter edits |
+	formatter := aRequest
+		             at: 'options'
+		             ifPresent: [ :options | self formatterFrom: options tree: aTree ]
+		             ifAbsent: [ JSONCFormatter like: aTree ].
+	edits := aRequest
+		         at: 'path'
+		         ifPresent: [ formatter editsOf: aTree at: (aTree nodeAt: (self pathOf: aRequest at: 'path') ifAbsent: [ nil ]) ]
+		         ifAbsent: [
+				         aRequest
+					         at: 'range'
+					         ifPresent: [ :range | formatter editsOf: aTree from: range first + 1 to: range sum ]
+					         ifAbsent: [ formatter editsOf: aTree ] ].
+	^ JSONCTextEdit apply: edits to: aTree text
+]
+
+{ #category : 'requests' }
+JSONCCheck >> format: aRequest in: answer [
+	"Without options, format as the document does. With `path`, format one value, and with `range`, the lines of a place: its offset and its length. `again` is the text formatted twice."
+
+	| tree text |
+	tree := reader brokenTreeOfUTF8: (self bytesOf: aRequest).
+	text := self format: tree as: aRequest.
+	answer at: 'text' put: text.
+	answer at: 'again' put: (self format: (reader brokenTreeOf: text) as: aRequest)
+]
+
+{ #category : 'private' }
+JSONCCheck >> formatterFrom: options tree: aTree [
+	"The options of jsonc-parser. There, `keepLines` keeps the last line end too."
+
+	| indentation keepsLines addsLineEnd |
+	indentation := (options at: 'insertSpaces')
+		               ifTrue: [ String new: (options at: 'tabSize') withAll: Character space ]
+		               ifFalse: [ String tab ].
+	keepsLines := options at: 'keepLines'.
+	addsLineEnd := options at: 'insertFinalNewline'.
+	^ (JSONCFormatter like: aTree)
+		  indentation: indentation;
+		  tabWidth: (options at: 'tabSize');
+		  objectPadding: ' ';
+		  arrayPadding: ' ';
+		  keepsBlankLines: false;
+		  keepsLines: keepsLines;
+		  endsWithLineEnd: ((keepsLines and: [ addsLineEnd not ]) ifFalse: [ addsLineEnd ]);
+		  yourself
 ]
 
 { #category : 'private' }

@@ -123,6 +123,14 @@ JSONCRenderer >> initializeLayout: aLayout [
 	comments := IdentityDictionary new
 ]
 
+{ #category : 'testing' }
+JSONCRenderer >> isMultiline: aContainerOrNil orRoot: aNode [
+	"A new value in place of the whole document has its shape."
+
+	aContainerOrNil ifNotNil: [ :container | ^ layout isMultiline: container ].
+	^ (aNode isContainer and: [ aNode children isNotEmpty ]) not or: [ layout isMultiline: aNode ]
+]
+
 { #category : 'texts' }
 JSONCRenderer >> keyTextOf: anItem style: aStyle [
 	"A new name keeps the quotes of the old one, or their absence."
@@ -199,6 +207,6 @@ JSONCRenderer >> textOf: aDraftValue near: anEntry in: aContainer [
 		         styleOf: aDraftValue
 		         near: anEntry
 		         in: aContainer
-		         multiline: (aContainer isNil or: [ layout isMultiline: aContainer ]).
+		         multiline: (self isMultiline: aContainer orRoot: anEntry valueNode).
 	^ aDraftValue textBy: self style: style indentation: (layout indentationAt: anEntry start)
 ]

@@ -27,7 +27,8 @@ Class {
 	#superclass : 'Object',
 	#instVars : [
 		'tree',
-		'file'
+		'file',
+		'savedText'
 	],
 	#category : 'JSONC-Editing',
 	#package : 'JSONC',
@@ -71,8 +72,10 @@ JSONCDocument class >> fromFile: aFileReference language: aLanguage [
 { #category : 'instance creation' }
 JSONCDocument class >> fromFile: aFileReference reader: aReader [
 
-	^ (self fromUTF8: (aFileReference binaryReadStreamDo: [ :stream | stream upToEnd ]) reader: aReader)
-		  file: aFileReference;
+	| document |
+	document := self fromUTF8: (aFileReference binaryReadStreamDo: [ :stream | stream upToEnd ]) reader: aReader.
+	^ document
+		  file: aFileReference text: document contents;
 		  yourself
 ]
 
@@ -171,15 +174,17 @@ JSONCDocument >> canChange [
 JSONCDocument >> change: aBlock [
 	"Give the block a JSONCDraft with my operations, then make all its changes at once. After an error I am as before."
 
-	| draft edits text |
-	self canChange ifFalse: [ JSONCEditError signal: 'Expected a text without errors, but ' , tree problems first messageText ].
+	| draft |
+	self checkCanChange.
 	draft := JSONCDraft on: tree.
 	aBlock value: draft.
-	edits := draft edits asArray.
-	edits isEmpty ifTrue: [ ^ edits ].
-	text := JSONCTextEdit apply: edits to: tree text.
-	tree := tree reader treeOf: text.
-	^ edits
+	^ self make: draft edits
+]
+
+{ #category : 'private' }
+JSONCDocument >> checkCanChange [
+
+	self canChange ifFalse: [ JSONCEditError signal: 'Expected a text without errors, but ' , tree problems first messageText ]
 ]
 
 { #category : 'accessing' }
@@ -208,10 +213,47 @@ JSONCDocument >> file [
 	^ file
 ]
 
-{ #category : 'accessing' }
-JSONCDocument >> file: aFileReference [
+{ #category : 'initialization' }
+JSONCDocument >> file: aFileReference text: aString [
+	"The file holds this text."
 
-	file := aFileReference
+	file := aFileReference.
+	savedText := aString
+]
+
+{ #category : 'formatting' }
+JSONCDocument >> format [
+	"Give each entry its line, with the indentation that I have already. Only spaces and line ends change."
+
+	^ self formatWith: (JSONCFormatter like: tree)
+]
+
+{ #category : 'formatting' }
+JSONCDocument >> formatAt: aPath [
+	"Format one value. Nothing outside it changes."
+
+	^ self formatAt: aPath with: (JSONCFormatter like: tree)
+]
+
+{ #category : 'formatting' }
+JSONCDocument >> formatAt: aPath with: aFormatter [
+
+	self checkCanChange.
+	^ self make: (aFormatter editsOf: tree at: (self nodeAt: aPath))
+]
+
+{ #category : 'formatting' }
+JSONCDocument >> formatWith: aFormatter [
+
+	self checkCanChange.
+	^ self make: (aFormatter editsOf: tree)
+]
+
+{ #category : 'testing' }
+JSONCDocument >> hasChanges [
+	"Answer whether my text is not the one of my file."
+
+	^ tree text ~= savedText
 ]
 
 { #category : 'testing' }
@@ -231,6 +273,16 @@ JSONCDocument >> initializeTree: aTree [
 JSONCDocument >> language [
 
 	^ tree language
+]
+
+{ #category : 'private' }
+JSONCDocument >> make: aCollection [
+	"Make these JSONCTextEdits and read the new text. Answer them."
+
+	| edits |
+	edits := aCollection asArray.
+	edits isEmpty ifFalse: [ tree := tree reader treeOf: (JSONCTextEdit apply: edits to: tree text) ].
+	^ edits
 ]
 
 { #category : 'patching' }
@@ -312,6 +364,29 @@ JSONCDocument >> rename: aPath to: aString [
 	"Change the key of a member."
 
 	^ self change: [ :draft | draft rename: aPath to: aString ]
+]
+
+{ #category : 'private' }
+JSONCDocument >> replaceFile: oldBytes [
+
+	(JSONCFile on: file) replace: oldBytes with: self utf8Contents.
+	savedText := tree text
+]
+
+{ #category : 'writing' }
+JSONCDocument >> save [
+	"Replace the file I was read from, in one step. When another program changed it meanwhile, signal a JSONCFileError and write nothing."
+
+	file ifNil: [ JSONCFileError signal: 'Expected a document that has a file. Send saveTo: with one' ].
+	self replaceFile: (savedText ifNotNil: [ :text | JSONCUTF8 encode: text ])
+]
+
+{ #category : 'writing' }
+JSONCDocument >> saveTo: aFileReference [
+	"Write a file, over the one that is there. It is my file from now on."
+
+	file := aFileReference.
+	self replaceFile: nil
 ]
 
 { #category : 'accessing' }
