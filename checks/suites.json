@@ -1,0 +1,17 @@
+{
+  "JSONTestSuite": {
+    "repository": "https://github.com/nst/JSONTestSuite.git",
+    "commit": "1ef36fa01286573e846ac449e8683f8833c5b26a",
+    "licence": "MIT"
+  },
+  "json5-tests": {
+    "repository": "https://github.com/json5/json5-tests.git",
+    "commit": "ceb24d4080137d70833f86c25659c1331b80a387",
+    "licence": "MIT"
+  },
+  "jsonc-parser": {
+    "repository": "https://github.com/microsoft/node-jsonc-parser.git",
+    "commit": "3c9b4203d663061d87d4d34dd0004690aef94db5",
+    "licence": "MIT"
+  }
+}

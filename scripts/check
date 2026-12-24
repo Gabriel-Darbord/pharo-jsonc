@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Load the library in a new image and check it. The image is a disposable one, so nothing of yours changes.
+#
+#   scripts/check           SUnit, the examples of the documentation, and the comparisons with other programs
+#   scripts/check --unit    only SUnit and the examples
+#   scripts/check --benchmark
+#
+# PHARO_VM is a Pharo VM, and PHARO_VERSION is 13, 14 or 15.
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+vm=$(command -v "${PHARO_VM:-pharo}") || { echo "Set PHARO_VM to a Pharo VM executable" >&2; exit 1; }
+[[ $vm = /* ]] || vm=$PWD/$vm
+version=${PHARO_VERSION:-14}
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cd "$work"
+curl -fsSL --retry 3 "https://files.pharo.org/image/${version}0/latest-64.zip" -o image.zip
+unzip -q image.zip
+images=(*.image)
+image=$work/${images[0]}
+echo "Loading $image"
+# The path goes through a file, so that it can hold any character.
+printf '%s' "$root" > root-path
+groups="'Tests' 'Checks'"
+[[ ${1:-} != --benchmark ]] || groups="'Benchmark'"
+"$vm" --headless "$image" eval --save "
+Metacello new
+	baseline: 'JSONC';
+	repository: 'tonel://', 'root-path' asFileReference contents, '/src';
+	load: #( $groups )."
+
+if [[ ${1:-} == --benchmark ]]; then
+    "$vm" --headless "$image" eval "Stdio stdout nextPutAll: JSONCBenchmark run; lf. Smalltalk exit: 0"
+    exit 0
+fi
+
+"$vm" --headless "$image" test --fail-on-failure JSONC-Tests JSONC-Inspector-Tests JSONC-JSONPath-Tests
+"$vm" --headless "$image" eval "
+| root wrong |
+root := 'root-path' asFileReference contents asFileReference.
+wrong := JSONCExamples run: { root / 'README.md' } , (root / 'docs') files.
+wrong do: [ :each | Stdio stdout nextPutAll: each utf8Encoded; lf ].
+Stdio stdout nextPutAll: (wrong isEmpty ifTrue: [ 'passed examples' ] ifFalse: [ 'FAILED examples' ]); lf.
+Smalltalk exit: (wrong isEmpty ifTrue: [ 0 ] ifFalse: [ 1 ])"
+if [[ ${1:-} == --unit ]]; then exit 0; fi
+
+cd "$root/checks"
+npm ci --ignore-scripts --no-audit --no-fund
+export JSONC_CHECKS_WORK=${JSONC_CHECKS_WORK:-$root/checks/work}
+node fetch.mjs "$JSONC_CHECKS_WORK"
+export PHARO_VM=$vm PHARO_IMAGE=$image
+node run.mjs
+node kill.mjs

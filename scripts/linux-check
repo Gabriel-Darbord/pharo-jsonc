@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Run scripts/check with the Linux VM of the Pharo version, as CI does.
+set -euo pipefail
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+curl -fsSL --retry 3 "https://files.pharo.org/get-files/${PHARO_VERSION}0/pharo-vm-Linux-x86_64-stable.zip" -o "$tmp/vm.zip"
+unzip -q "$tmp/vm.zip" -d "$tmp/vm"
+PHARO_VM="$tmp/vm/pharo" "$(dirname "$0")/check" "$@"

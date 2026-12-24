@@ -1,0 +1,173 @@
+{
+  "jsonc-parser-read": [
+    {
+      "reason": "A zero before a number is one error, and the number is read whole. jsonc-parser stops after the zero.",
+      "cases": [
+        [
+          "jsonc-strict 01",
+          [
+            "value",
+            "tree"
+          ]
+        ],
+        [
+          "jsonc-strict -01",
+          [
+            "value",
+            "tree"
+          ]
+        ]
+      ]
+    },
+    {
+      "reason": "An entry whose value is missing ends with its key. jsonc-parser goes on to the next token.",
+      "cases": [
+        [
+          "jsonc-strict { ,\"bar\": 8, \"foo\" }",
+          [
+            "tree"
+          ]
+        ],
+        [
+          "jsonc-strict { \"bar\": 8, \"foo\": }",
+          [
+            "tree"
+          ]
+        ],
+        [
+          "jsonc-strict { \"dep\": {\"bar\": 1, \"car\": ",
+          [
+            "tree"
+          ]
+        ],
+        [
+          "jsonc-strict { \"dep\": {\"bar\": 1,, \"car\": ",
+          [
+            "tree"
+          ]
+        ],
+        [
+          "jsonc-strict { \"dep\": {\"bar\": \"na\", \"dar\": \"ma\", \"car\":  } }",
+          [
+            "tree"
+          ]
+        ],
+        [
+          "jsonc-strict {\"prop1\":\"foo\",\"prop2\":\"foo2\",\"prop3\":{\"prp1\":{\"\"}}}",
+          [
+            "tree"
+          ]
+        ],
+        [
+          "jsonc-strict { \"key1\": { \"key11\": [ \"val111\", \"val112\" ] }, \"key2\": [ { \"key21\": false, \"key22\": 221 }, null, [{}] ], \"key3\": { \"key31\":, \"key32\": 32 } }",
+          [
+            "tree"
+          ]
+        ],
+        [
+          "jsonc-strict { \"dependencies\": { \"fo\" } }",
+          [
+            "tree"
+          ]
+        ],
+        [
+          "jsonc-strict { \"dependencies\": { \"fo\":  } }",
+          [
+            "tree"
+          ]
+        ]
+      ]
+    },
+    {
+      "reason": "A value whose colon is missing is read, and so is a word in the place of a key. jsonc-parser leaves both out.",
+      "cases": [
+        [
+          "jsonc-strict [ { \"a\", \"b\": [] 1, \"c\" [ 1 2 ], true: \"d\":, \"e\": }, 2, 3 4 ]",
+          [
+            "value",
+            "tree"
+          ]
+        ]
+      ]
+    },
+    {
+      "reason": "A word that is no value has one error at the place of the value. jsonc-parser goes on to the first value after it.",
+      "cases": [
+        [
+          "jsonc-strict a 1 b 1 3 true",
+          [
+            "value",
+            "tree"
+          ]
+        ]
+      ]
+    }
+  ],
+  "jsonc-parser-edit": [
+    {
+      "reason": "Spaces that are not at the place of the edit stay.",
+      "cases": [
+        [
+          "[\"{\\n  \\\"a\\\": [\\n    {\\n    } \\n  ]  \\n}\",[\"foo\"],\"bar\",\"formatted\"]",
+          "{\n  \"a\": [\n    {\n    } \n  ],\n  \"foo\": \"bar\"  \n}"
+        ]
+      ]
+    },
+    {
+      "reason": "A comment that was there stays before the first value of the text. jsonc-parser puts the value before it.",
+      "cases": [
+        [
+          "[\"//comment\",[\"foo\",0],\"bar\",\"formatted\"]",
+          "//comment\n{\n  \"foo\": [\n    \"bar\"\n  ]\n}"
+        ]
+      ]
+    },
+    {
+      "reason": "New text follows the entries next to it. jsonc-parser follows the options that it was given.",
+      "cases": [
+        [
+          "[\"{\\n  \\\"x\\\": [1, 2, 3],\\n  \\\"y\\\": 0\\n}\",[\"x\",3],3,\"formatted\"]",
+          "{\n  \"x\": [1, 2, 3, 3],\n  \"y\": 0\n}"
+        ],
+        [
+          "[\"{\\n  \\\"x\\\": [1, 2, 3],\\n  \\\"y\\\": 0\\n}\",[\"x\",0],{\"a\":1,\"b\":2},\"formatted\"]",
+          "{\n  \"x\": [{\"a\": 1, \"b\": 2}, 2, 3],\n  \"y\": 0\n}"
+        ],
+        [
+          "[\"{\\n  \\\"x\\\": [1, 2, 3],\\n  \\\"y\\\": 0\\n}\",[\"x\",0],{\"a\":1,\"b\":2},\"not formatted\"]",
+          "{\n  \"x\": [{\"a\": 1, \"b\": 2}, 2, 3],\n  \"y\": 0\n}"
+        ]
+      ]
+    },
+    {
+      "reason": "An index beyond the end is an error, as in JSON Patch.",
+      "cases": [
+        [
+          "[\"[\\n]\",[1],1,\"formatted\"]",
+          {
+            "class": "JSONCEditError",
+            "message": "Expected an index of the array, or the one after the last at /1"
+          }
+        ]
+      ]
+    },
+    {
+      "reason": "An array that loses its last element keeps the end of line in it. jsonc-parser formats it.",
+      "cases": [
+        [
+          "[\"[\\n  1\\n]\",[0],\"removed\",\"formatted\"]",
+          "[\n]"
+        ]
+      ]
+    },
+    {
+      "reason": "The comma after the last element stays when that element goes away, as the array had one.",
+      "cases": [
+        [
+          "[\"[\\n  1,\\n  \\\"foo\\\",\\n  \\\"bar\\\",\\n]\",[2],\"removed\",\"formatted\"]",
+          "[\n  1,\n  \"foo\",\n]"
+        ]
+      ]
+    }
+  ]
+}
