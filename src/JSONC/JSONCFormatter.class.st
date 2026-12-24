@@ -57,7 +57,7 @@ JSONCFormatter class >> like: aTree [
 	style := textLayout style.
 	^ self new
 		  indentation: style indentation;
-		  lineEnd: (textLayout lineEndNear: 1);
+		  lineEnd: textLayout firstLineEnd;
 		  objectPadding: style objectPadding;
 		  arrayPadding: style arrayPadding;
 		  yourself

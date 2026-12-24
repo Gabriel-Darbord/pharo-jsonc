@@ -18,7 +18,7 @@ Without `--unit`, the script also compares the library with other programs. It n
 | `jsonc-parser-read`, `-edit`, `-format` | The cases in the tests of [jsonc-parser](https://github.com/microsoft/node-jsonc-parser), which a script takes out of their source |
 | `edits` | Random edits of settings files from public repositories, and of random texts |
 | `patches` | Random conversions between two values. [fast-json-patch](https://github.com/Starcounter-Jack/JSON-Patch) applies each patch |
-| `format` | A second format changes nothing, and values and comments stay |
+| `format` | A second format changes nothing, and values and comments stay. After a format of one value, the document can show another indentation: then the same formatter must change nothing |
 | `bytes` | Reading and writing gives the same bytes, also with a byte order mark and mixed line ends |
 | `faults` | A fault in the library is found |
 
@@ -39,7 +39,7 @@ node fetch.mjs
 PHARO_VM=/path/to/pharo PHARO_IMAGE=/path/to/some.image node run.mjs edits
 ```
 
-`SEED=2` makes other random edits. `SHOW=20` prints more failures.
+`SEED=2` makes other random texts, edits and values. `SHOW=20` prints more failures.
 
 ## JSON that the standard leaves open
 

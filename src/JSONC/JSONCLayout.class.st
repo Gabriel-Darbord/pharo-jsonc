@@ -43,6 +43,22 @@ JSONCLayout >> endOfLineAt: aPosition [
 ]
 
 { #category : 'line ends' }
+JSONCLayout >> firstLineEnd [
+	"Answer the first line end between two tokens. One inside a comment or a string is a part of what a person wrote: it counts only when there is no other one."
+
+	| scanner last |
+	scanner := JSONCScanner on: text language: tree language.
+	scanner problemBlock: [ :problem |  ].
+	last := 0.
+	[
+		scanner scan.
+		last + 1 to: scanner start - 1 do: [ :index | (self isLineEnd: (text at: index)) ifTrue: [ ^ self lineEndAt: index ] ].
+		last := scanner stop.
+		scanner kind == #end ] whileFalse.
+	^ self lineEndNear: 1
+]
+
+{ #category : 'line ends' }
 JSONCLayout >> fromFirstLineEndIn: aString [
 
 	^ aString copyFrom: (aString findFirst: [ :each | self isLineEnd: each ]) to: aString size

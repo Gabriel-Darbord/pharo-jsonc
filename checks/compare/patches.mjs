@@ -6,6 +6,7 @@ import { parse } from 'jsonc-parser';
 import { Random } from '../lib/random.mjs';
 import { TextWriter, randomKey, randomScalar } from '../lib/values.mjs';
 
+const SEED = Number(process.env.SEED ?? 1);
 const CONVERSIONS = Number(process.env.CONVERSIONS ?? 20000);
 const APPLIED = Number(process.env.APPLIED ?? 5000);
 
@@ -40,7 +41,7 @@ function changed(value, random, depth = 3) {
 
 function* conversions() {
   for (let index = 0; index < CONVERSIONS; index++) {
-    const random = new Random(500000 + index);
+    const random = new Random(SEED * 500000 + index);
     const from = plainValue(random, 4);
     yield { from, to: random.chance(0.9) ? changed(from, random) : plainValue(random, 3) };
   }
@@ -50,7 +51,7 @@ function* applications() {
   let index = 0;
   for (const { from, to } of conversions()) {
     if (index === APPLIED) return;
-    const random = new Random(900000 + index++);
+    const random = new Random(SEED * 900000 + index++);
     const text = new TextWriter(random, 'jsonc').write(asMap(from));
     const isMerge = random.chance(0.4);
     if (isMerge) yield { text, step: { op: 'merge', value: to }, expected: merged(from, to) };

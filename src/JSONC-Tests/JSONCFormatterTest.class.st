@@ -157,3 +157,18 @@ JSONCFormatterTest >> testTheEndOfTheText [
 	self assert: '1
 ' with: formatter formatted: '1'
 ]
+
+{ #category : 'tests' }
+JSONCFormatterTest >> testTheLineEndIsNotOneInsideAComment [
+	"The text has CR between its tokens and LF inside a comment."
+
+	| document once |
+	document := JSONCDocument fromString:
+		            (('{ /* one<n>two */<r>"a": 1, "b": 2}' copyReplaceAll: '<r>' with: String cr) copyReplaceAll: '<n>' with: String lf).
+	document format.
+	once := document contents.
+	self assert: (once occurrencesOf: Character lf) equals: 1.
+	self assert: (once occurrencesOf: Character cr) equals: 3.
+	document format.
+	self assert: document contents equals: once
+]

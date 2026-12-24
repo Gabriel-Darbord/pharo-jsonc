@@ -171,33 +171,42 @@ JSONCCheck >> edit: aRequest in: answer [
 ]
 
 { #category : 'private' }
-JSONCCheck >> format: aTree as: aRequest [
+JSONCCheck >> format: aTree as: aRequest with: aFormatter [
 
-	| formatter edits |
-	formatter := aRequest
-		             at: 'options'
-		             ifPresent: [ :options | self formatterFrom: options tree: aTree ]
-		             ifAbsent: [ JSONCFormatter like: aTree ].
+	| edits |
 	edits := aRequest
 		         at: 'path'
-		         ifPresent: [ formatter editsOf: aTree at: (aTree nodeAt: (self pathOf: aRequest at: 'path') ifAbsent: [ nil ]) ]
+		         ifPresent: [ aFormatter editsOf: aTree at: (aTree nodeAt: (self pathOf: aRequest at: 'path') ifAbsent: [ nil ]) ]
 		         ifAbsent: [
 				         aRequest
 					         at: 'range'
-					         ifPresent: [ :range | formatter editsOf: aTree from: range first + 1 to: range sum ]
-					         ifAbsent: [ formatter editsOf: aTree ] ].
+					         ifPresent: [ :range | aFormatter editsOf: aTree from: range first + 1 to: range sum ]
+					         ifAbsent: [ aFormatter editsOf: aTree ] ].
 	^ JSONCTextEdit apply: edits to: aTree text
 ]
 
 { #category : 'requests' }
 JSONCCheck >> format: aRequest in: answer [
-	"Without options, format as the document does. With `path`, format one value, and with `range`, the lines of a place: its offset and its length. `again` is the text formatted twice."
+	"Without options, format as the document does. With `path`, format one value, and with `range`, the lines of a place: its offset and its length. `again` is the text formatted twice, and `againWithSameFormatter` too, when `again` is another text."
 
-	| tree text |
+	| tree formatter text newTree again |
 	tree := reader brokenTreeOfUTF8: (self bytesOf: aRequest).
-	text := self format: tree as: aRequest.
+	formatter := self formatterFor: aRequest tree: tree.
+	text := self format: tree as: aRequest with: formatter.
+	newTree := reader brokenTreeOf: text.
+	again := self format: newTree as: aRequest with: (self formatterFor: aRequest tree: newTree).
 	answer at: 'text' put: text.
-	answer at: 'again' put: (self format: (reader brokenTreeOf: text) as: aRequest)
+	answer at: 'again' put: again.
+	again = text ifFalse: [ answer at: 'againWithSameFormatter' put: (self format: newTree as: aRequest with: formatter) ]
+]
+
+{ #category : 'private' }
+JSONCCheck >> formatterFor: aRequest tree: aTree [
+
+	^ aRequest
+		  at: 'options'
+		  ifPresent: [ :options | self formatterFrom: options tree: aTree ]
+		  ifAbsent: [ JSONCFormatter like: aTree ]
 ]
 
 { #category : 'private' }

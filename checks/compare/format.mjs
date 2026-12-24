@@ -6,16 +6,17 @@ import * as model from '../lib/model.mjs';
 import { Random } from '../lib/random.mjs';
 import { randomText } from '../lib/values.mjs';
 
+const SEED = Number(process.env.SEED ?? 1);
 const RANDOM_TEXTS = 4000;
 
 function* cases(work) {
-  let seed = 1;
+  let seed = SEED * 10000;
   for (const { name, text, language } of goodFiles(work)) {
     yield { name, text, language };
     yield withPath({ name, text, language }, new Random(seed++));
   }
   for (let index = 0; index < RANDOM_TEXTS; index++) {
-    const random = new Random(77000 + index);
+    const random = new Random(SEED * 77000 + index);
     const language = random.pick(['json', 'jsonc', 'json5', 'json5']);
     const each = { name: `random text ${index}`, text: randomText(random, language), language };
     yield random.chance(0.5) ? each : withPath(each, random);
@@ -31,9 +32,13 @@ export function* requests(work) {
   for (const { name, ...each } of cases(work)) yield { do: 'format', ...each };
 }
 
-function problemOf({ text: before, language, path }, { text, again, error }) {
+// A format of one value can move the line on which a later value starts. Then the document shows another
+// indentation, and only the same formatter changes nothing the second time.
+const showsAnotherStyle = ({ path }, { text, again, againWithSameFormatter }) => path && again !== text && againWithSameFormatter === text;
+
+function problemOf({ text: before, language, path }, { text, again, error }, otherStyle) {
   if (error) return JSON.stringify(error);
-  if (again !== text) return `the second time makes another text:\n${again}`;
+  if (again !== text && !otherStyle) return `the second time makes another text:\n${again}`;
   if (withoutSpaces(before) !== withoutSpaces(text)) return 'more than spaces changed';
   const [old, now] = [read(before, language), read(text, language)];
   if (!model.same(model.fromTree(old.root), model.fromTree(now.root), true)) return 'another value';
@@ -58,12 +63,15 @@ function outsideIsSame(old, now, path) {
 export async function* judge(answers, work) {
   const wanted = cases(work);
   let count = 0;
+  let otherStyles = 0;
   for await (const answer of answers) {
     const each = wanted.next().value;
-    const problem = problemOf(each, answer);
+    const otherStyle = showsAnotherStyle(each, answer);
+    const problem = problemOf(each, answer, otherStyle);
     count++;
+    if (otherStyle) otherStyles++;
     if (problem) yield { failure: `${each.name} (${each.language}) ${JSON.stringify(each.path)}: ${problem}\n${each.text}\n--- given\n${answer.text}` };
   }
   if (!wanted.next().done) yield { failure: 'some answers are missing' };
-  return `${count} texts`;
+  return `${count} texts, ${otherStyles} where the format of one value shows another indentation for the document`;
 }

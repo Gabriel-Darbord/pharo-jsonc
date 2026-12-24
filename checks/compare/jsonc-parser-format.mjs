@@ -8,6 +8,7 @@ import { casesOf } from '../lib/jsonc-tests.mjs';
 import { Random } from '../lib/random.mjs';
 import { randomText } from '../lib/values.mjs';
 
+const SEED = Number(process.env.SEED ?? 1);
 const RANDOM_TEXTS = 3000;
 
 function* cases(work) {
@@ -21,7 +22,7 @@ function* cases(work) {
       options: { tabSize: 2, insertSpaces, insertFinalNewline, keepLines },
     };
   }
-  let seed = 1;
+  let seed = SEED * 10000;
   for (const { name, text, language } of goodFiles(work)) if (language !== 'json5') yield randomCase(name, text, new Random(seed++));
   for (let index = 0; index < RANDOM_TEXTS; index++) {
     const random = new Random(seed++);
@@ -49,9 +50,24 @@ function hasCommentsUnderAValue(text) {
   return false;
 }
 
+// jsonc-parser takes the first line end of the text, also one inside a comment. The library takes the first
+// one between two tokens, so the ones inside the comments are hidden here.
 function formatted(text, options) {
-  const result = jsonc.applyEdits(text, jsonc.format(text, undefined, { ...options, eol: '\n' }));
-  return options.keepLines ? withoutSpaceInEmptyBrackets(result) : result;
+  const eol = /\r\n?|\n/.exec(text)?.[0] ?? '\n';
+  const hidden = replaceInComments(text, /[\r\n]/g, each => (each === '\r' ? '\uE000' : '\uE001'));
+  const result = jsonc.applyEdits(hidden, jsonc.format(hidden, undefined, { ...options, eol }));
+  const shown = result.replaceAll('\uE000', '\r').replaceAll('\uE001', '\n');
+  return options.keepLines ? withoutSpaceInEmptyBrackets(shown) : shown;
+}
+
+function replaceInComments(text, pattern, replacement) {
+  const scanner = jsonc.createScanner(text, false);
+  let result = '';
+  for (let kind = scanner.scan(); kind !== jsonc.SyntaxKind.EOF; kind = scanner.scan()) {
+    const token = text.substr(scanner.getTokenOffset(), scanner.getTokenLength());
+    result += kind === jsonc.SyntaxKind.BlockCommentTrivia ? token.replaceAll(pattern, replacement) : token;
+  }
+  return result;
 }
 
 function randomCase(name, text, random) {

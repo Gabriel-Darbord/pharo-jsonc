@@ -21,7 +21,7 @@ The text is now:
 
 A format gives each entry its line. It changes only spaces and line ends. The comments, the commas, the quotes, the numbers and the order stay as they are.
 
-The indentation and the line ends are the ones that the text has already. To choose them, give a formatter:
+The indentation and the line ends are the ones that the text has already. A line end inside a comment counts only when there is no other. To choose them, give a formatter:
 
 ```smalltalk
 formatter := JSONCFormatter new
