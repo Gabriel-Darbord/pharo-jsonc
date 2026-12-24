@@ -61,7 +61,7 @@ async function judge(name, check) {
       return failures === 0;
     }
     if (value.note) console.log(`  ${name}: ${value.note}`);
-    if (value.failure && ++failures <= 5) console.log(`  FAILURE in ${name}: ${value.failure}`);
+    if (value.failure && ++failures <= Number(process.env.SHOW ?? 5)) console.log(`  FAILURE in ${name}: ${value.failure}`);
   }
 }
 

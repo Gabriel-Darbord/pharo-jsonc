@@ -6,17 +6,10 @@ import * as model from '../lib/model.mjs';
 import { goodFiles } from '../lib/files.mjs';
 import { Random } from '../lib/random.mjs';
 import { randomStep } from '../lib/steps.mjs';
-import { TextWriter, randomValue } from '../lib/values.mjs';
+import { randomText } from '../lib/values.mjs';
 
 const SEED = Number(process.env.SEED ?? 1);
 const RANDOM_TEXTS = Number(process.env.RANDOM_TEXTS ?? 3000);
-
-function randomText(random, language) {
-  const value = random.chance(0.8)
-    ? new Map(Array.from({ length: 1 + random.below(5) }, (_, index) => ['abcde'[index], randomValue(random, language, 3)]))
-    : randomValue(random, language, 3);
-  return new TextWriter(random, language).write(value);
-}
 
 // Yield cases, each with a text, the steps and the data after each step.
 function* makeCases(work) {
@@ -24,7 +17,7 @@ function* makeCases(work) {
   for (const { name, text, language, rounds, count } of texts(work)) {
     const parsed = read(text, language);
     for (let round = 0; round < rounds; round++) {
-      const random = new Random(SEED + index++);
+      const random = new Random(SEED * 1000003 + index++);
       const data = model.fromTree(parsed.root);
       const steps = [];
       const expected = [];
@@ -42,7 +35,7 @@ function* makeCases(work) {
 function* texts(work) {
   for (const { name, text, language } of goodFiles(work)) yield { name, text, language, rounds: 5, count: 24 };
   for (let index = 0; index < RANDOM_TEXTS; index++) {
-    const random = new Random(SEED * 7 + index);
+    const random = new Random(SEED * 2000003 + index);
     const language = random.pick(['json', 'jsonc', 'jsonc', 'json5']);
     yield { name: `random text ${index}`, text: randomText(random, language), language, rounds: 1, count: 8 };
   }

@@ -128,3 +128,10 @@ export class TextWriter {
     return text;
   }
 }
+
+export function randomText(random, language) {
+  const value = random.chance(0.8)
+    ? new Map(Array.from({ length: 1 + random.below(5) }, (_, index) => ['abcde'[index], randomValue(random, language, 3)]))
+    : randomValue(random, language, 3);
+  return new TextWriter(random, language).write(value);
+}
