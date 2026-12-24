@@ -13,7 +13,8 @@ Class {
 	#instVars : [
 		'tree',
 		'text',
-		'style'
+		'style',
+		'lineEnds'
 	],
 	#category : 'JSONC-Editing',
 	#package : 'JSONC',
@@ -168,9 +169,19 @@ JSONCLayout >> lineEndAt: anIndex [
 JSONCLayout >> lineEndNear: aPosition [
 	"Answer the line end before this place, else the first one after it, else LF."
 
-	aPosition - 1 to: 1 by: -1 do: [ :index | (self isLineEnd: (text at: index)) ifTrue: [ ^ self lineEndAt: index ] ].
-	aPosition to: text size do: [ :index | (self isLineEnd: (text at: index)) ifTrue: [ ^ self lineEndAt: index ] ].
-	^ String lf
+	self lineEnds isEmpty ifTrue: [ ^ String lf ].
+	^ self lineEndAt: (self lineEnds at: ((self numberOfLineEndsBefore: aPosition) max: 1))
+]
+
+{ #category : 'line ends' }
+JSONCLayout >> lineEnds [
+	"Answer the places of all the characters that end a line. Many edits ask for the start of their line, and in a text on one line this is far away."
+
+	^ lineEnds ifNil: [
+			  | places |
+			  places := OrderedCollection new.
+			  1 to: text size do: [ :index | (self isLineEnd: (text at: index)) ifTrue: [ places addLast: index ] ].
+			  lineEnds := places asArray ]
 ]
 
 { #category : 'line ends' }
@@ -203,6 +214,22 @@ JSONCLayout >> neighbourLike: aDraftValue near: anEntry in: aContainer [
 	^ nil
 ]
 
+{ #category : 'line ends' }
+JSONCLayout >> numberOfLineEndsBefore: aPosition [
+
+	| low high places |
+	places := self lineEnds.
+	low := 1.
+	high := places size.
+	[ low <= high ] whileTrue: [
+			| middle |
+			middle := low + high // 2.
+			(places at: middle) < aPosition
+				ifTrue: [ low := middle + 1 ]
+				ifFalse: [ high := middle - 1 ] ].
+	^ high
+]
+
 { #category : 'private' }
 JSONCLayout >> spacesFrom: first to: last anySatisfy: aBlock [
 	"Give the block what is between the comments, piece by piece."
@@ -219,12 +246,12 @@ JSONCLayout >> spacesFrom: first to: last anySatisfy: aBlock [
 JSONCLayout >> startOfLineAt: aPosition [
 	"A byte order mark is before the first line."
 
-	| index |
-	index := aPosition.
-	[ index > 1 and: [ (self isLineEnd: (text at: index - 1)) not ] ] whileTrue: [ index := index - 1 ].
-	^ (index == 1 and: [ text isNotEmpty and: [ text first asInteger == 16rFEFF ] ])
+	| count |
+	count := self numberOfLineEndsBefore: aPosition.
+	count > 0 ifTrue: [ ^ (self lineEnds at: count) + 1 ].
+	^ (text isNotEmpty and: [ text first asInteger == 16rFEFF ])
 		  ifTrue: [ 2 ]
-		  ifFalse: [ index ]
+		  ifFalse: [ 1 ]
 ]
 
 { #category : 'indentation' }

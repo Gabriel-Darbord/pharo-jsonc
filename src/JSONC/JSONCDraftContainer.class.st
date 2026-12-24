@@ -7,7 +7,8 @@ Class {
 	#instVars : [
 		'node',
 		'items',
-		'isTouched'
+		'isTouched',
+		'lastIndex'
 	],
 	#category : 'JSONC-Editing',
 	#package : 'JSONC',
@@ -36,8 +37,17 @@ JSONCDraftContainer >> addLast: anItem [
 
 { #category : 'accessing' }
 JSONCDraftContainer >> indexOf: anItem [
+	"Many changes come in the order of the entries, so look around the last answer first."
 
-	^ items identityIndexOf: anItem
+	| below above |
+	below := lastIndex min: items size.
+	above := below + 1.
+	[ below > 0 or: [ above <= items size ] ] whileTrue: [
+			(below > 0 and: [ (items at: below) == anItem ]) ifTrue: [ ^ lastIndex := below ].
+			(above <= items size and: [ (items at: above) == anItem ]) ifTrue: [ ^ lastIndex := above ].
+			below := below - 1.
+			above := above + 1 ].
+	^ 0
 ]
 
 { #category : 'initialization' }
@@ -45,7 +55,8 @@ JSONCDraftContainer >> initialize [
 
 	super initialize.
 	items := OrderedCollection new.
-	isTouched := false
+	isTouched := false.
+	lastIndex := 1
 ]
 
 { #category : 'initialization' }

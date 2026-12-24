@@ -49,16 +49,23 @@ JSONCBenchmark >> neoJSONOn: aString value: aValue [
 JSONCBenchmark >> operationsOn: aString [
 	"Answer associations from a name to a block."
 
-	| tree value last |
+	| tree value last line |
 	tree := JSONCReader json treeOf: aString.
 	value := tree value.
 	last := {
 		        value size.
 		        'name' }.
+	line := JSONCWriter new
+		        style: ((JSONCStyle for: JSONCLanguage json)
+				         compact;
+				         yourself);
+		        write: value.
 	^ {
 		  ('Read values' -> [ JSONCReader json read: aString ]).
 		  ('Read the tree of places' -> [ JSONCReader json treeOf: aString ]).
 		  ('Read, set one value' -> [ (JSONCDocument fromString: aString language: JSONCLanguage json) at: last put: 'new' ]).
+		  ('Read, set a value of each object' -> [ self setAllNamesOf: aString ]).
+		  ('The same, for a text on one line' -> [ self setAllNamesOf: line ]).
 		  ('Format' -> [ JSONCFormatter new format: tree ]).
 		  ('Write values' -> [ JSONCWriter write: value language: JSONCLanguage json ]).
 		  ('STONJSON: read values' -> [ STONJSON fromString: aString ]).
@@ -74,6 +81,21 @@ JSONCBenchmark >> runOn: sizes [
 			(self operationsOn: (self textOf: size)) do: [ :each |
 				(results at: each key ifAbsentPut: [ OrderedCollection new ]) addLast: (self measure: each value) ] ].
 	^ self tableOf: sizes
+]
+
+{ #category : 'running' }
+JSONCBenchmark >> setAllNamesOf: aString [
+	"Make one change of many edits."
+
+	| document |
+	document := JSONCDocument fromString: aString language: JSONCLanguage json.
+	document change: [ :draft |
+			1 to: document tree root children size do: [ :index |
+					draft
+						at: {
+								index.
+								'name' }
+						put: 'new' ] ]
 ]
 
 { #category : 'printing' }

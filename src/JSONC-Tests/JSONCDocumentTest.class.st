@@ -149,6 +149,34 @@ JSONCDocumentTest >> testManyChangesAtOnce [
 ]
 
 { #category : 'tests' }
+JSONCDocumentTest >> testManyEditsOfOneLine [
+	"The time grows in line with the number of the edits. When each edit looks at the whole line, this takes minutes."
+
+	| count document |
+	count := 20000.
+	document := JSONCDocument fromString: (String streamContents: [ :stream |
+				             stream << '[0'.
+				             count timesRepeat: [ stream << ', {"a": 1, "b": 2}' ].
+				             stream << ']' ]).
+	self
+		should: [
+				document change: [ :draft |
+						count + 1 to: 2 by: -1 do: [ :index |
+								draft
+									at: {
+											index.
+											'a' }
+									put: 3.
+								draft remove: {
+										index.
+										'b' }.
+								draft at: { index } insert: index ] ] ]
+		notTakeMoreThan: 30 seconds.
+	self assert: (document contents first: 30) equals: '[0, 2, {"a": 3}, 3, {"a": 3}, '.
+	self assert: document value size equals: 2 * count + 1
+]
+
+{ #category : 'tests' }
 JSONCDocumentTest >> testMoveOverAMemberKeepsItsPlace [
 
 	| document |
