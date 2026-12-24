@@ -12,9 +12,9 @@ const SEED = Number(process.env.SEED ?? 1);
 const RANDOM_TEXTS = Number(process.env.RANDOM_TEXTS ?? 3000);
 
 // Yield cases, each with a text, the steps and the data after each step.
-function* makeCases(work) {
+export function* makeCases(texts) {
   let index = 0;
-  for (const { name, text, language, rounds, count } of texts(work)) {
+  for (const { name, text, language, rounds, count } of texts) {
     const parsed = read(text, language);
     for (let round = 0; round < rounds; round++) {
       const random = new Random(SEED * 1000003 + index++);
@@ -32,9 +32,13 @@ function* makeCases(work) {
   }
 }
 
-function* texts(work) {
+function* allTexts(work) {
   for (const { name, text, language } of goodFiles(work)) yield { name, text, language, rounds: 5, count: 24 };
-  for (let index = 0; index < RANDOM_TEXTS; index++) {
+  yield* randomTexts(RANDOM_TEXTS);
+}
+
+export function* randomTexts(count) {
+  for (let index = 0; index < count; index++) {
     const random = new Random(SEED * 2000003 + index);
     const language = random.pick(['json', 'jsonc', 'jsonc', 'json5']);
     yield { name: `random text ${index}`, text: randomText(random, language), language, rounds: 1, count: 8 };
@@ -42,10 +46,10 @@ function* texts(work) {
 }
 
 export function* requests(work) {
-  for (const each of makeCases(work)) yield requestFor(each);
+  for (const each of makeCases(allTexts(work))) yield requestFor(each);
 }
 
-function requestFor({ text, language, steps }) {
+export function requestFor({ text, language, steps }) {
   return {
     do: 'edit', text, language,
     steps: steps.map(({ value, ...step }) => (value === undefined ? step : { ...step, json5: model.toText(value) })),
@@ -251,7 +255,8 @@ function judgeSpelling(before, after, step) {
   return slice(before, from) === slice(after, to) ? undefined : 'a value that moved has another spelling';
 }
 
-function judgeCase(each, answer) {
+// Answer nothing when every step is right, else what is wrong with the first one that is not.
+export function judgeCase(each, answer) {
   if (answer.error) return { step: -1, problem: answer.error.message };
   let before = read(each.text, each.language);
   const state = { ordered: true };
@@ -268,7 +273,7 @@ export async function* judge(answers, work) {
   let edits = 0;
   const names = new Set();
   const languages = {};
-  const cases = makeCases(work);
+  const cases = makeCases(allTexts(work));
   for await (const answer of answers) {
     const each = cases.next().value;
     const wrong = judgeCase(each, answer);

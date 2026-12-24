@@ -56,6 +56,17 @@ JSONCCheck >> answer: aName to: aRequest in: answer [
 ]
 
 { #category : 'answering' }
+JSONCCheck >> answer: aRequest withFault: aName in: answer [
+	"A fault can lead to any error."
+
+	| fault |
+	fault := JSONCPlantedFault named: aName.
+	[ fault during: [ self answer: (aRequest at: 'do') to: aRequest in: answer ] ]
+		on: Error
+		do: [ :error | answer at: 'error' put: (self describe: error) ]
+]
+
+{ #category : 'answering' }
 JSONCCheck >> answerTo: aRequest [
 
 	| answer |
@@ -63,7 +74,11 @@ JSONCCheck >> answerTo: aRequest [
 	reader := JSONCReader on: (self languageNamed: (aRequest at: 'language' ifAbsent: [ 'jsonc' ])).
 	aRequest at: 'depth' ifPresent: [ :depth | reader maximumDepth: depth ].
 	aRequest at: 'id' ifPresent: [ :id | answer at: 'id' put: id ].
-	[ self answer: (aRequest at: 'do') to: aRequest in: answer ]
+	[
+		aRequest
+			at: 'fault'
+			ifPresent: [ :name | self answer: aRequest withFault: name in: answer ]
+			ifAbsent: [ self answer: (aRequest at: 'do') to: aRequest in: answer ] ]
 		on: JSONCError
 		do: [ :error | answer at: 'error' put: (self describe: error) ].
 	^ answer
