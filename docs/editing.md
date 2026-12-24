@@ -92,6 +92,8 @@ The text is now:
 
 A new value takes away only the comments inside the old one.
 
+An edit never gives a comment to another entry. For this, it can write a comma after a comment, or keep a line end. When `"host"` is added to `{"port": 80 /* needs root */}`, the text becomes `{"port": 80 /* needs root */, "host": "x"}`: with the comma before the comment, the comment would belong to `"host"`.
+
 ## Many edits at once
 
 ```smalltalk

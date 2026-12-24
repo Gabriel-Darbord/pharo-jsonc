@@ -16,7 +16,7 @@ Without `--unit`, the script also compares the library with other programs. It n
 |---|---|
 | `suites` | [JSONTestSuite](https://github.com/nst/JSONTestSuite) and [json5-tests](https://github.com/json5/json5-tests): each file is read or refused, and gives the value that the `json5` package gives |
 | `jsonc-parser-read`, `-edit`, `-format` | The cases in the tests of [jsonc-parser](https://github.com/microsoft/node-jsonc-parser), which a script takes out of their source |
-| `edits` | Random edits of settings files from public repositories, and of random texts |
+| `edits` | Random edits of settings files from public repositories, and of random texts. The values must be right, and each comment that stays must belong to the same entry as before |
 | `patches` | Random conversions between two values. [fast-json-patch](https://github.com/Starcounter-Jack/JSON-Patch) applies each patch |
 | `format` | A second format changes nothing, and values and comments stay. After a format of one value, the document can show another indentation: then the same formatter must change nothing |
 | `bytes` | Reading and writing gives the same bytes, also with a byte order mark and mixed line ends |

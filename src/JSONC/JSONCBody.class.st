@@ -19,7 +19,8 @@ Class {
 		'trailingComma',
 		'positions',
 		'piecesAfter',
-		'piecesBefore'
+		'piecesBefore',
+		'lineIndentation'
 	],
 	#category : 'JSONC-Editing',
 	#package : 'JSONC',
@@ -151,6 +152,7 @@ JSONCBody >> commentsBefore: anItem [
 JSONCBody >> correct [
 
 	self correctCommas.
+	self moveCommas.
 	self startComments.
 	self endLineComments
 ]
@@ -191,6 +193,18 @@ JSONCBody >> endLineComments [
 ]
 
 { #category : 'inserting' }
+JSONCBody >> findLineIndentation [
+	"This looks at all the pieces, so it is done once for all the new entries."
+
+	self piecesDo: [ :piece :index |
+			(piece isEntry and: [ layout hasLineEnd: (pieces at: index - 1) text ]) ifTrue: [
+				^ layout afterLastLineEndIn: (pieces at: index - 1) text ] ].
+	^ style multiline
+		  ifTrue: [ indentation , style indentation ]
+		  ifFalse: [ indentation ]
+]
+
+{ #category : 'inserting' }
 JSONCBody >> findPositions [
 	"Answer the index of the entry of each item."
 
@@ -209,15 +223,10 @@ JSONCBody >> hasLineEndFrom: first to: last [
 JSONCBody >> indentationNear: anIndex [
 	"Answer what is before an entry that starts its line: this one, or else the first one that does."
 
-	| found |
-	found := layout hasLineEnd: (pieces at: anIndex - 1) text.
-	found ifTrue: [ ^ layout afterLastLineEndIn: (pieces at: anIndex - 1) text ].
-	self piecesDo: [ :piece :index |
-			(piece isEntry and: [ layout hasLineEnd: (pieces at: index - 1) text ]) ifTrue: [
-				^ layout afterLastLineEndIn: (pieces at: index - 1) text ] ].
-	^ style multiline
-		  ifTrue: [ indentation , style indentation ]
-		  ifFalse: [ indentation ]
+	| spaces |
+	spaces := (pieces at: anIndex - 1) text.
+	(layout hasLineEnd: spaces) ifTrue: [ ^ layout afterLastLineEndIn: spaces ].
+	^ lineIndentation ifNil: [ lineIndentation := self findLineIndentation ]
 ]
 
 { #category : 'inserting' }
@@ -265,6 +274,7 @@ JSONCBody >> indexOfEntryBefore: anIndex [
 
 { #category : 'inserting' }
 JSONCBody >> indexOfFirstCommentOf: anIndex [
+	"The comma can be between the comments."
 
 	| entry first |
 	entry := (pieces at: anIndex) entry.
@@ -272,8 +282,9 @@ JSONCBody >> indexOfFirstCommentOf: anIndex [
 	anIndex - 2 to: 2 by: -2 do: [ :index |
 			| piece |
 			piece := pieces at: index.
-			(piece isComment and: [ piece owner == entry ]) ifFalse: [ ^ first ].
-			first := index ].
+			piece isComma ifFalse: [
+					(piece isComment and: [ piece owner == entry ]) ifFalse: [ ^ first ].
+					first := index ] ].
 	^ first
 ]
 
@@ -365,29 +376,30 @@ JSONCBody >> insert: items between: previous and: next [
 
 { #category : 'inserting' }
 JSONCBody >> insertFirst: items [
-	"There is no other entry. Come after the comments that belong to the container."
+	"There is no other entry. Come after the comments that belong to the container, on another line: on the same one they would belong to the entry."
 
-	| index added inside padding |
+	| index added inside padding onLines |
 	index := self indexAfterCommentsOfContainer.
+	onLines := style multiline or: [ index > 0 ].
 	added := OrderedCollection new.
 	inside := self indentationOfComments ifNil: [ indentation , style indentation ].
 	padding := self paddingInside.
 	items doWithIndex: [ :item :position |
-			added addLast: (JSONCPiece spaces: (style multiline
+			added addLast: (JSONCPiece spaces: (onLines
 						  ifTrue: [ style lineEnd , inside ]
 						  ifFalse: [
-								  (position = 1 and: [ index = 0 ])
+								  position = 1
 									  ifTrue: [ padding ]
 									  ifFalse: [ style commaSpace ] ])).
 			added addAll: (self
 					 piecesFor: item
 					 near: nil
-					 multiline: style multiline
-					 indentation: (style multiline
+					 multiline: onLines
+					 indentation: (onLines
 							  ifTrue: [ inside ]
 							  ifFalse: [ indentation ])) ].
 	piecesAfter at: index put: added.
-	style multiline
+	onLines
 		ifTrue: [ (layout hasLineEnd: pieces last text) ifFalse: [ self replaceLastSpaces: style lineEnd , indentation ] ]
 		ifFalse: [ pieces size = 1 ifTrue: [ self replaceLastSpaces: padding ] ]
 ]
@@ -424,7 +436,7 @@ JSONCBody >> isCommaAtStartOfLine: anIndex [
 
 { #category : 'removing' }
 JSONCBody >> join: spaces after: previous before: next [
-	"The two pieces are nil at a bracket. After a line comment there must be a line end."
+	"The two pieces are nil at a bracket. After a line comment there must be a line end. A comment that starts its line keeps its line: on another one it would belong to something else."
 
 	| joined |
 	joined := self
@@ -432,32 +444,63 @@ JSONCBody >> join: spaces after: previous before: next [
 		          last: spaces last
 		          after: previous
 		          before: next.
-	(previous isNotNil and: [ previous isLineComment and: [ (layout hasLineEnd: joined text) not ] ]) ifFalse: [ ^ joined ].
+	(layout hasLineEnd: joined text) ifTrue: [ ^ joined ].
+	((previous isNotNil and: [ previous isLineComment ]) or: [ next isNotNil and: [ next isComment ] ]) ifFalse: [ ^ joined ].
 	^ spaces detect: [ :each | layout hasLineEnd: each text ] ifNone: [ joined ]
 ]
 
 { #category : 'correcting' }
 JSONCBody >> join: aPiece with: anotherPiece [
+	"The comma between them is gone. Two line ends would make an empty line, and separate a comment from its entry."
 
 	aPiece text isEmpty ifTrue: [ ^ anotherPiece ].
 	anotherPiece text isEmpty ifTrue: [ ^ aPiece ].
+	((layout hasLineEnd: aPiece text) and: [ layout hasLineEnd: anotherPiece text ]) ifTrue: [
+		^ self joinLines: aPiece with: anotherPiece ].
 	^ JSONCPiece spaces: aPiece text , anotherPiece text
 ]
 
 { #category : 'removing' }
+JSONCBody >> joinAroundComma: aPiece with: anotherPiece [
+	"Only a comma is gone. The line end that was next to it stays."
+
+	(layout hasLineEnd: aPiece text) ifTrue: [
+			^ (layout hasLineEnd: anotherPiece text)
+				  ifTrue: [ self joinLines: aPiece with: anotherPiece ]
+				  ifFalse: [ aPiece ] ].
+	^ ((layout hasLineEnd: anotherPiece text) or: [ anotherPiece text size > aPiece text size ])
+		  ifTrue: [ anotherPiece ]
+		  ifFalse: [ aPiece ]
+]
+
+{ #category : 'removing' }
 JSONCBody >> joinFirst: first last: last after: previous before: next [
-	"Before the closing bracket, the last spaces give the place of the bracket. Elsewhere, keep the empty lines of one side only, and the indentation of what follows."
+	"Before the closing bracket, the last spaces give the place of the bracket. An entry that is now the first one goes to the line of the one that is gone."
 
 	| firstEnds lastEnds |
 	next ifNil: [ ^ last ].
 	firstEnds := layout lineEndsIn: first text.
 	lastEnds := layout lineEndsIn: last text.
 	lastEnds = 0 ifTrue: [ ^ first ].
-	firstEnds = 0 ifTrue: [ ^ previous ifNil: [ first ] ifNotNil: [ last ] ].
-	(previous isNotNil and: [ lastEnds > firstEnds ]) ifTrue: [ ^ last ].
-	^ self piece: (layout throughLastLineEndIn: first text) , (layout afterLastLineEndIn: last text) like: {
-			  first.
-			  last }
+	firstEnds = 0 ifTrue: [
+			^ (previous isNil and: [ next isEntry ])
+				  ifTrue: [ first ]
+				  ifFalse: [ last ] ].
+	(previous isNil and: [ lastEnds > firstEnds ]) ifTrue: [
+			^ self piece: (layout throughLastLineEndIn: first text) , (layout afterLastLineEndIn: last text) like: {
+					  first.
+					  last } ].
+	^ self joinLines: first with: last
+]
+
+{ #category : 'correcting' }
+JSONCBody >> joinLines: aPiece with: anotherPiece [
+	"Keep the empty lines of one side only, and the indentation of what follows."
+
+	(layout lineEndsIn: anotherPiece text) > (layout lineEndsIn: aPiece text) ifTrue: [ ^ anotherPiece ].
+	^ self piece: (layout throughLastLineEndIn: aPiece text) , (layout afterLastLineEndIn: anotherPiece text) like: {
+			  aPiece.
+			  anotherPiece }
 ]
 
 { #category : 'removing' }
@@ -479,7 +522,7 @@ JSONCBody >> joinSpaces [
 								 ifTrue: [ spaces first ]
 								 ifFalse: [
 										 onlyComma
-											 ifTrue: [ spaces detectMax: [ :each | each text size ] ]
+											 ifTrue: [ self joinAroundComma: spaces first with: spaces last ]
 											 ifFalse: [ self join: spaces after: previous before: next ] ]).
 						next ifNotNil: [ result addLast: next ].
 						previous := next.
@@ -494,6 +537,32 @@ JSONCBody >> keyOf: anItem style: aStyle [
 	^ anItem hasKeyOfEntry
 		  ifTrue: [ renderer text copyFrom: anItem entry start to: anItem entry keyStop ]
 		  ifFalse: [ renderer keyTextOf: anItem style: aStyle ]
+]
+
+{ #category : 'correcting' }
+JSONCBody >> moveCommaAt: anIndex after: aCommentIndex [
+	"The number of the pieces stays the same, so only the ones between the two places move."
+
+	pieces at: anIndex - 1 put: (self join: (pieces at: anIndex - 1) with: (pieces at: anIndex + 1)).
+	anIndex + 2 to: aCommentIndex do: [ :index | pieces at: index - 2 put: (pieces at: index) ].
+	pieces
+		at: aCommentIndex - 1 put: (JSONCPiece spaces: '');
+		at: aCommentIndex put: JSONCPiece comma
+]
+
+{ #category : 'correcting' }
+JSONCBody >> moveCommas [
+	"When the next entry is on the same line, a comment after the comma belongs to it. So a comma goes after the comments of the entry before it."
+
+	| entry comma comment |
+	self piecesDo: [ :piece :index |
+			(layout hasLineEnd: (pieces at: index - 1) text) ifTrue: [ entry := comma := comment := nil ].
+			piece isEntry ifTrue: [
+					comment ifNotNil: [ self moveCommaAt: comma after: comment ].
+					entry := piece entry.
+					comma := comment := nil ].
+			(piece isComma and: [ entry isNotNil ]) ifTrue: [ comma := index ].
+			(piece isComment and: [ comma isNotNil and: [ piece owner == entry ] ]) ifTrue: [ comment := index ] ]
 ]
 
 { #category : 'inserting' }

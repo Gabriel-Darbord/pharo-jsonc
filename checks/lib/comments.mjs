@@ -56,3 +56,29 @@ export function commentsWith(entry, container, parsed) {
   const within = new Set(inside(parsed.comments, entry));
   return parsed.comments.filter(each => within.has(each) || owners.get(each) === entry);
 }
+
+// Say in words who owns each comment of a document: an entry with its path, also for a comment between its key
+// and its value, a container, or nobody. Paths count from 0.
+export function allOwners(parsed) {
+  const found = new Map();
+  const visit = (container, path, comments) => {
+    if (!container.entries || comments.length === 0) return;
+    const owners = ownersIn(container, { ...parsed, comments });
+    container.entries.forEach((entry, index) => {
+      const inEntry = inside(comments, entry);
+      if (inEntry.length === 0) return;
+      const entryPath = [...path, container.type === 'array' ? index : entry.key];
+      for (const each of inEntry) found.set(each, { kind: 'entry', path: entryPath });
+      visit(entry.value, entryPath, inside(inEntry, entry.value));
+    });
+    for (const each of comments) {
+      if (found.get(each)?.path.length > path.length) continue;
+      const owner = owners.get(each);
+      if (!owner) found.set(each, { kind: 'nobody', path });
+      else if (owner === container) found.set(each, { kind: 'container', path });
+      else found.set(each, { kind: 'entry', path: [...path, container.type === 'array' ? container.entries.indexOf(owner) : owner.key] });
+    }
+  };
+  visit(parsed.root, [], inside(parsed.comments, parsed.root));
+  return found;
+}

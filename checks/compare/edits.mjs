@@ -1,6 +1,6 @@
 // Random edits by path. After each one, the reference library must read the new text and find what the same
 // change gives on plain data, the text around the place must be the same, and the right comments must be there.
-import { commentsWith, inside } from '../lib/comments.mjs';
+import { allOwners, commentsWith, inside } from '../lib/comments.mjs';
 import { read } from '../lib/languages.mjs';
 import * as model from '../lib/model.mjs';
 import { goodFiles } from '../lib/files.mjs';
@@ -68,7 +68,7 @@ function judgeStep(before, text, step, expected, state) {
   if (duplicates(before.root) || throughArray(step)) state.ordered = false;
   if (!model.same(model.fromTree(after.root), expected, state.ordered)) return 'another value';
   if (!model.same(model.fromPlain(after.plain), model.fromPlain(model.toPlain(expected)), false)) return 'another plain value';
-  return judgeRest(before, text, step) ?? judgeComments(before, after, step) ?? judgeSpelling(before, after, step);
+  return judgeRest(before, text, step) ?? judgeComments(before, after, step) ?? judgeOwners(before, after, step) ?? judgeSpelling(before, after, step);
 }
 
 // The library chooses which old element of an array a new one is made from. An object keeps the order of
@@ -231,6 +231,47 @@ function judgeMovedComments(before, after, step) {
   if (!sameList(textsOf(others), textsOf(rest.filter(each => !within.some(one => one.text === each.text))))) return 'a comment that should stay changed';
   const counts = textsOf(found).length;
   if (counts !== rest.length + within.length) return `${counts} comments, expected ${rest.length + within.length}`;
+}
+
+const startsWith = (path, start) => start.every((key, index) => path[index] === key);
+
+// Answer where a path of the old text is after this step, or nothing when its entry is gone.
+function pathAfter(path, step) {
+  const depth = step.path.length - 1;
+  const inArray = at => typeof at.at(-1) === 'number';
+  const shifted = (one, at, by) => (one.length >= at.length && startsWith(one, at.slice(0, -1)) && one[at.length - 1] >= at.at(-1) ? one.with(at.length - 1, one[at.length - 1] + by) : one);
+  if (step.op === 'rename') return startsWith(path, step.path) ? path.with(depth, step.key) : path;
+  if (step.op === 'insert') return shifted(path, step.path, 1);
+  if (step.op === 'copy') return path;
+  if (step.op === 'put') return path;
+  const isGone = startsWith(path, step.path);
+  if (step.op === 'remove') return isGone ? undefined : inArray(step.path) ? shifted(path, step.path, -1) : path;
+  if (isGone) return [...step.to, ...path.slice(step.path.length)];
+  const left = inArray(step.path) ? shifted(path, step.path, -1) : path;
+  return inArray(step.to) ? shifted(left, step.to, 1) : left;
+}
+
+// Each comment that stays has the same owner after the step, and one that moves goes with its entry.
+function judgeOwners(before, after, step) {
+  if (before.comments.length === 0 || duplicates(before.root)) return undefined;
+  const describe = (comment, { kind, path }) => `${comment.text} of ${kind} ${JSON.stringify(path)}`;
+  // A new value brings no comment, and what happens inside the old one is judged above.
+  const target = step.op === 'move' ? step.to : step.op === 'put' ? step.path : null;
+  const source = step.op === 'move' ? find(before.root, step.path) : null;
+  const old = step.op === 'put' ? find(before.root, step.path).entry : source && overOld(before, step, source, [source.entry]);
+  const wanted = [];
+  for (const [comment, owner] of allOwners(before)) {
+    const isInside = place => comment.start >= place.start && comment.end <= place.end;
+    // A value that moves over an old one leaves the comments of its entry behind.
+    if (old && !(source && isInside(source.entry.value)) && (isInside(old.value) || (source && owner.kind === 'entry' && startsWith(owner.path, step.path)))) continue;
+    const path = pathAfter(owner.path, step);
+    if (path) wanted.push(describe(comment, { ...owner, path }));
+  }
+  const now = target && old && step.op === 'put' ? find(after.root, target).entry.value : null;
+  const found = [...allOwners(after)].filter(([comment]) => !(now && comment.start >= now.start && comment.end <= now.end)).map(([comment, owner]) => describe(comment, owner));
+  if (sameList(wanted.sort(), found.sort())) return undefined;
+  const only = (one, other) => one.filter(each => !other.includes(each));
+  return `the owner of a comment changed: expected ${JSON.stringify(only(wanted, found))}, found ${JSON.stringify(only(found, wanted))}`;
 }
 
 function overOld(before, step, source, gone) {
