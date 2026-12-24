@@ -37,14 +37,14 @@ JSONCParser >> advance [
 
 { #category : 'testing' }
 JSONCParser >> canBeTooLarge [
-	"Most numbers are clearly not, so their value is not computed here. The largest float has 309 digits before its point."
+	"Most numbers are clearly not, so their value is not computed here. The largest float has 309 digits before its point. A hexadecimal number is an integer, so it is never too large, and its digit E is no exponent."
 
-	stop - start >= 308 ifTrue: [ ^ true ].
 	start to: stop do: [ :index |
 			| code |
 			code := (text at: index) asInteger.
-			(code == 101 or: [ code == 69 ]) ifTrue: [ ^ (text at: index + 1) ~~ $- ] ]. "e or E"
-	^ false
+			(code == 120 or: [ code == 88 ]) ifTrue: [ ^ false ]. "x or X"
+			(code == 101 or: [ code == 69 ]) ifTrue: [ "e or E" ^ stop - start >= 308 or: [ (text at: index + 1) ~~ $- ] ] ].
+	^ stop - start >= 308
 ]
 
 { #category : 'private' }

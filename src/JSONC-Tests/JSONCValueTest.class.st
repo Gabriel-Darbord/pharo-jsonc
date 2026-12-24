@@ -62,6 +62,16 @@ JSONCValueTest >> testFloatsAreTheNearestOnes [
 ]
 
 { #category : 'tests' }
+JSONCValueTest >> testHexadecimalNumbers [
+	"The digit E is no exponent, also at the end of the text."
+
+	#( '0xE' 14 '0xe' 14 '-0xE' -14 '+0XE' 14 '0xFFFFFFFFFFe' 16rFFFFFFFFFFE '0xE5' 229 '0xF' 15 ) pairsDo: [ :text :value |
+		self assert: (JSONCReader json5 read: text) equals: value ].
+	self assert: (JSONCDocument fromString: '0xE' language: JSONCLanguage json5) value equals: 14.
+	self assert: (JSONCReader json5 read: '0x' , (String new: 400 withAll: $E)) equals: (16 raisedTo: 400) - 1 / 15 * 14
+]
+
+{ #category : 'tests' }
 JSONCValueTest >> testIntegersAreExact [
 
 	self assert: (JSONCReader read: '123456789012345678901234567890') equals: 123456789012345678901234567890.

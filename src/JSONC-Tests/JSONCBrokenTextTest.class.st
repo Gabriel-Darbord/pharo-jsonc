@@ -29,6 +29,17 @@ JSONCBrokenTextTest >> assert: aString readWith: aReader means: aValue problems:
 	self assert: (tree problems collect: [ :each | each start -> each expected ] as: Array) equals: aCollection
 ]
 
+{ #category : 'asserting' }
+JSONCBrokenTextTest >> assertEveryBeginningOf: aString isUnderstoodBy: aReader [
+
+	0 to: aString size do: [ :size |
+			| tree |
+			tree := aReader brokenTreeOf: (aString first: size).
+			self assert: tree problems isEmpty equals: size = aString size.
+			tree problems do: [ :each | self assert: (each start between: 1 and: size + 1) ].
+			tree value ]
+]
+
 { #category : 'tests' }
 JSONCBrokenTextTest >> testCommentThatStops [
 
@@ -55,15 +66,20 @@ JSONCBrokenTextTest >> testDuplicateKeysThatAreRefused [
 JSONCBrokenTextTest >> testEveryBeginningIsUnderstood [
 	"Cut a text at each of its characters: the reader always answers a tree, and its places are in the text."
 
-	| text |
-	text := '{ // one
-  "a": [1, -2.5e+3, {"b\u0041": null}], /* two */ "c": "d\n", "e": true }'.
-	0 to: text size do: [ :size |
-			| tree |
-			tree := JSONCReader jsonc brokenTreeOf: (text first: size).
-			self assert: tree problems isEmpty equals: size = text size.
-			tree problems do: [ :each | self assert: (each start between: 1 and: size + 1) ].
-			tree value ]
+	self
+		assertEveryBeginningOf: '{ // one
+  "a": [1, -2.5e+3, {"b\u0041": null}], /* two */ "c": "d\n", "e": true }'
+		isUnderstoodBy: JSONCReader jsonc
+]
+
+{ #category : 'tests' }
+JSONCBrokenTextTest >> testEveryBeginningOfJSON5IsUnderstood [
+
+	self
+		assertEveryBeginningOf: '{ // one
+  a: [+.5, 5., -0xAE, 0Xe1, 1E5, 2e-3, -Infinity, NaN], ''b\x41\v\0'': "\u0041", c: ''d\
+ e'', $f_\u0041: [0xE, ], }'
+		isUnderstoodBy: JSONCReader json5
 ]
 
 { #category : 'tests' }
