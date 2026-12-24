@@ -37,10 +37,36 @@ JSONCTree >> comments [
 	^ comments
 ]
 
+{ #category : 'accessing' }
+JSONCTree >> commentsFrom: first to: last [
+	"Answer the comments between these places of the text."
+
+	| from to |
+	from := self indexOfCommentAfter: first.
+	to := from.
+	[ to <= comments size and: [ (comments at: to) start <= last ] ] whileTrue: [ to := to + 1 ].
+	^ comments copyFrom: from to: to - 1
+]
+
 { #category : 'private' }
 JSONCTree >> containerOfValue [
 
 	^ nil
+]
+
+{ #category : 'private' }
+JSONCTree >> indexOfCommentAfter: aPosition [
+
+	| low high |
+	low := 1.
+	high := comments size.
+	[ low <= high ] whileTrue: [
+			| middle |
+			middle := low + high // 2.
+			(comments at: middle) start < aPosition
+				ifTrue: [ low := middle + 1 ]
+				ifFalse: [ high := middle - 1 ] ].
+	^ low
 ]
 
 { #category : 'initialization' }
@@ -75,6 +101,12 @@ JSONCTree >> pathOfValue: aNode [
 JSONCTree >> problems [
 
 	^ problems
+]
+
+{ #category : 'accessing' }
+JSONCTree >> reader [
+
+	^ reader
 ]
 
 { #category : 'accessing' }

@@ -81,12 +81,34 @@ JSONCReader class >> read: aString language: aLanguage [
 JSONCReader >> brokenTreeOf: aString [
 	"Answer the places of what can be understood. The tree has all the problems, in the order of the text. A limit is still an error."
 
-	| problems tree |
-	problems := OrderedCollection new.
-	tree := self treeOf: aString onProblem: [ :problem | problems addLast: problem ].
+	^ self brokenTreeOf: aString problems: #(  )
+]
+
+{ #category : 'private' }
+JSONCReader >> brokenTreeOf: aString problems: aCollection [
+	"Add the problems of the text to the ones that are known."
+
+	| problems places tree |
+	problems := aCollection asOrderedCollection.
+	places := problems collect: [ :each | each start ] as: Set.
+	tree := self
+		        treeOf: aString
+		        onProblem: [ :problem |
+		        (problem kind == #surrogate and: [ places includes: problem start ]) ifFalse: [ problems addLast: problem ] ].
 	^ tree
-		  root: tree root comments: tree comments problems: (problems sorted: [ :one :other | one start <= other start ]);
+		  root: tree root comments: tree comments problems: (problems asArray sorted: [ :one :other | one start <= other start ]);
 		  yourself
+]
+
+{ #category : 'reading' }
+JSONCReader >> brokenTreeOfUTF8: aByteArray [
+	"As brokenTreeOf:. Bytes that are not UTF-8 are problems too, and each one is a character from U+DC80 to U+DCFF in the text."
+
+	| problems text |
+	self checkSizeOf: aByteArray in: ''.
+	problems := OrderedCollection new.
+	text := JSONCUTF8 decode: aByteArray onProblem: [ :problem | problems addLast: problem ].
+	^ self brokenTreeOf: text problems: problems
 ]
 
 { #category : 'private' }

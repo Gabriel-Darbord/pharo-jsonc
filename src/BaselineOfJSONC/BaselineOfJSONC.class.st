@@ -21,6 +21,8 @@ BaselineOfJSONC >> baseline: spec [
 			spec
 				package: 'JSONC';
 				package: 'JSONC-Tests' with: [ spec requires: #( 'JSONC' ) ];
+				package: 'JSONC-Checks' with: [ spec requires: #( 'JSONC' ) ];
 				group: 'default' with: #( 'JSONC' );
-				group: 'Tests' with: #( 'JSONC-Tests' ) ]
+				group: 'Tests' with: #( 'JSONC-Tests' );
+				group: 'Checks' with: #( 'JSONC-Checks' ) ]
 ]
