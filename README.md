@@ -1,3 +1,3 @@
-# HTMLSanitizer
+# JSONC
 
-Clean untrusted HTML in Pharo, with the rules of the HTML Sanitizer API. Nothing works yet.
+Read JSON, JSON with comments and JSON5 in Pharo.
