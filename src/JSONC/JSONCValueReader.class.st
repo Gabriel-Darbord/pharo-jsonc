@@ -22,17 +22,6 @@ JSONCValueReader class >> on: aString reader: aReader [
 ]
 
 { #category : 'private' }
-JSONCValueReader >> checkKey: aString of: aMember in: aDictionary [
-
-	(aDictionary includesKey: aString) ifTrue: [
-			self
-				problem: #duplicateKey
-				detail: aString printString
-				from: aMember start
-				to: aMember keyStop ]
-]
-
-{ #category : 'private' }
 JSONCValueReader >> decode: first to: last [
 
 	| raw |
@@ -114,26 +103,25 @@ JSONCValueReader >> exponentFrom: first to: last [
 
 { #category : 'private' }
 JSONCValueReader >> float: mantissa exponent: exponent [
-	"Answer the nearest float, or nil when it is too large. Do not compute the power of an exponent that makes any number too large or zero. The first case is exact, as both numbers are."
+	"Answer the nearest float, or infinity when it is too large. Do not compute the power of an exponent that makes any number too large or zero. The first case is exact, as both numbers are."
 
-	| digits float |
+	| digits |
 	mantissa = 0 ifTrue: [ ^ 0.0 ].
 	(mantissa <= 16r1FFFFFFFFFFFFF and: [ exponent abs <= 22 ]) ifTrue: [
 			^ exponent < 0
 				  ifTrue: [ mantissa asFloat / (10 raisedTo: exponent negated) asFloat ]
 				  ifFalse: [ mantissa asFloat * (10 raisedTo: exponent) asFloat ] ].
 	digits := mantissa numberOfDigits + exponent.
-	digits > 310 ifTrue: [ ^ nil ].
+	digits > 310 ifTrue: [ ^ Float infinity ].
 	digits < -330 ifTrue: [ ^ 0.0 ].
-	float := (exponent < 0
-		          ifTrue: [ mantissa / (10 raisedTo: exponent negated) ]
-		          ifFalse: [ mantissa * (10 raisedTo: exponent) ]) asFloat.
-	^ float isInfinite ifFalse: [ float ]
+	^ (exponent < 0
+		   ifTrue: [ mantissa / (10 raisedTo: exponent negated) ]
+		   ifFalse: [ mantissa * (10 raisedTo: exponent) ]) asFloat
 ]
 
 { #category : 'private' }
-JSONCValueReader >> floatFrom: first to: last mantissa: anInteger at: anIndex [
-	"The digits before the point or the exponent are read. Add the ones after it to them, then read the exponent."
+JSONCValueReader >> floatTo: last mantissa: anInteger at: anIndex [
+	"The digits before the point or the exponent are read. Add the ones after it to them, then read the exponent. A number too large is infinity: the parser refuses it, unless the reader takes it."
 
 	| mantissa index decimals code |
 	mantissa := anInteger.
@@ -148,13 +136,7 @@ JSONCValueReader >> floatFrom: first to: last mantissa: anInteger at: anIndex [
 					mantissa := mantissa * 10 + code - 48.
 					decimals := decimals + 1.
 					index := index + 1 ] ].
-	^ (self float: mantissa exponent: (self exponentFrom: index + 1 to: last) - decimals) ifNil: [
-			  self
-				  problem: #numberTooLarge
-				  detail: ''
-				  from: first
-				  to: last.
-			  Float infinity ]
+	^ self float: mantissa exponent: (self exponentFrom: index + 1 to: last) - decimals
 ]
 
 { #category : 'private' }
@@ -219,12 +201,6 @@ JSONCValueReader >> negate: aNumber [
 JSONCValueReader >> numberFrom: first to: last [
 
 	| code |
-	last - first >= reader maximumNumberLength ifTrue: [
-			self
-				problem: #numberTooLong
-				detail: reader maximumNumberLength printString
-				from: first
-				to: last ].
 	code := text at: first.
 	code == $- ifTrue: [ ^ self negate: (self positiveNumberFrom: first + 1 to: last) ].
 	^ self
@@ -240,12 +216,7 @@ JSONCValueReader >> objectFrom: members [
 
 	| object |
 	object := OrderedDictionary new: members size.
-	members do: [ :member |
-			member valueNode ifNotNil: [ :node |
-					| key |
-					key := self keyOf: member.
-					reader refusesDuplicateKeys ifTrue: [ self checkKey: key of: member in: object ].
-					object at: key put: (node readWith: self) ] ].
+	members do: [ :member | member valueNode ifNotNil: [ :node | object at: (self keyOf: member) put: (node readWith: self) ] ].
 	^ object
 ]
 
@@ -265,24 +236,7 @@ JSONCValueReader >> positiveNumberFrom: first to: last [
 	code == 73 ifTrue: [ ^ Float infinity ]. "I"
 	code == 78 ifTrue: [ ^ Float nan ]. "N"
 	(code == 120 or: [ code == 88 ]) ifTrue: [ ^ Integer readFrom: (text copyFrom: index + 1 to: last) asUppercase base: 16 ]. "x"
-	^ self
-		  floatFrom: first
-		  to: last
-		  mantissa: mantissa
-		  at: index
-]
-
-{ #category : 'private' }
-JSONCValueReader >> problem: aSymbol detail: aString from: first to: last [
-	"A number too large is no problem for a reader that takes infinity."
-
-	(aSymbol == #numberTooLarge and: [ reader readsLargeNumbersAsInfinity ]) ifTrue: [ ^ self ].
-	(JSONCProblem
-		 kind: aSymbol
-		 detail: aString
-		 in: text
-		 from: first
-		 to: last) signal
+	^ self floatTo: last mantissa: mantissa at: index
 ]
 
 { #category : 'reading' }

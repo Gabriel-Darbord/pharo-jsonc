@@ -10,6 +10,21 @@ Class {
 }
 
 { #category : 'tests' }
+JSONCValueTest >> testATreeWithoutAProblemHasAValue [
+	"So the limits are checked with the text, not later."
+
+	| reader |
+	reader := JSONCReader json5
+		          refuseDuplicateKeys;
+		          maximumNumberLength: 400;
+		          yourself.
+	self should: [ reader treeOf: '{a: 1, "a": 2}' ] raise: JSONCParseError.
+	self should: [ reader treeOf: '1e999' ] raise: JSONCParseError.
+	self should: [ reader treeOf: (String new: 401 withAll: $1) ] raise: JSONCParseError.
+	self assert: (reader treeOf: (String new: 400 withAll: $1)) value equals: (10 raisedTo: 400) - 1 / 9
+]
+
+{ #category : 'tests' }
 JSONCValueTest >> testDepth [
 
 	| reader |
@@ -184,4 +199,19 @@ JSONCValueTest >> testSurrogates [
 	self assert: (JSONCReader read: '"\ud83d\ude00"') equals: (Character value: 16r1F600) asString.
 	self assert: ((JSONCReader read: '"\ud83dx"') collect: #asInteger as: Array) equals: #( 16rD83D 120 ).
 	self assert: ((JSONCReader read: '"\ude00\ud83d"') collect: #asInteger as: Array) equals: #( 16rDE00 16rD83D )
+]
+
+{ #category : 'tests' }
+JSONCValueTest >> testTheLargestNumbers [
+	"Without an exponent, only a number with many digits before its point is too large."
+
+	| digits |
+	digits := String new: 309 withAll: $1.
+	self assert: (JSONCReader read: digits , '.5') equals: digits asInteger asFloat.
+	self should: [ JSONCReader read: digits , '1.5' ] raise: JSONCParseError.
+	self assert: (JSONCReader read: '1.7976931348623157e308') equals: Float fmax.
+	self should: [ JSONCReader read: '1.7976931348623159e308' ] raise: JSONCParseError.
+	self assert: (JSONCReader json5 read: '[0xE5, +Infinity]') equals: {
+			229.
+			Float infinity }
 ]

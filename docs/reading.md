@@ -76,7 +76,9 @@ tree problems first column. "10"
 
 A problem has a `kind`, a `line`, a `column`, a `start` and a `stop`. The column counts characters. Editors that use the Language Server Protocol count UTF-16 units: ask for `utf16Column`.
 
-The limits are errors there too.
+A number that is too large or too long is a problem in this list, and it is no value. With `refuseDuplicateKeys`, a key that is there twice is a problem too, and its last value counts. Only two limits are still an error, as the reader stops there: `maximumDepth:` and `maximumSize:`.
+
+The reader finds all of this when it reads the text. So a document or a tree without a problem always has a value. A document with `1e999` in it is an error for `fromString:` too. To edit such a text, use a reader with `readLargeNumbersAsInfinity`.
 
 ## The places
 

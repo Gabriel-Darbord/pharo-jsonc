@@ -13,8 +13,18 @@ Class {
 JSONCBrokenTextTest >> assert: aString means: aValue problems: aCollection [
 	"Each problem is a place in the text and what was expected there."
 
+	self
+		assert: aString
+		readWith: JSONCReader jsonc
+		means: aValue
+		problems: aCollection
+]
+
+{ #category : 'asserting' }
+JSONCBrokenTextTest >> assert: aString readWith: aReader means: aValue problems: aCollection [
+
 	| tree |
-	tree := JSONCReader jsonc brokenTreeOf: aString.
+	tree := aReader brokenTreeOf: aString.
 	self assert: tree value equals: aValue.
 	self assert: (tree problems collect: [ :each | each start -> each expected ] as: Array) equals: aCollection
 ]
@@ -23,6 +33,22 @@ JSONCBrokenTextTest >> assert: aString means: aValue problems: aCollection [
 JSONCBrokenTextTest >> testCommentThatStops [
 
 	self assert: '[1] /* a' means: #( 1 ) problems: { (5 -> '*/ before the end of the text') }
+]
+
+{ #category : 'tests' }
+JSONCBrokenTextTest >> testDuplicateKeysThatAreRefused [
+	"The problem is in the list, and the last value counts as usual. Each object has its own keys."
+
+	self
+		assert: '{"a": {"a": 1}, "b": 2, "a": 3 "b": 4}'
+		readWith: (JSONCReader jsonc
+				 refuseDuplicateKeys;
+				 yourself)
+		means: (OrderedDictionary with: 'a' -> 3 with: 'b' -> 4)
+		problems: {
+				(25 -> 'another key: this object already has ''a''').
+				(32 -> 'a comma or }').
+				(32 -> 'another key: this object already has ''b''') }
 ]
 
 { #category : 'tests' }
@@ -72,6 +98,32 @@ JSONCBrokenTextTest >> testNoValue [
 
 	self assert: '' means: nil problems: { (1 -> 'a value') }.
 	self assert: '// a' means: nil problems: { (5 -> 'a value') }
+]
+
+{ #category : 'tests' }
+JSONCBrokenTextTest >> testNumbersThatAreRefused [
+	"They are no values."
+
+	self assert: '[1, 1e999, -2E+400, 1e-999]' means: #( 1 0.0 ) problems: {
+			(5 -> 'a number that a float can hold').
+			(12 -> 'a number that a float can hold') }.
+	self assert: '{"a": 1e999 "b": 2}' means: (OrderedDictionary with: 'b' -> 2) problems: {
+			(7 -> 'a number that a float can hold').
+			(13 -> 'a comma or }') }.
+	self
+		assert: '[123456, 12345]'
+		readWith: (JSONCReader jsonc
+				 maximumNumberLength: 5;
+				 yourself)
+		means: #( 12345 )
+		problems: { (2 -> 'a number of at most 5 characters') }.
+	self
+		assert: '[1e999]'
+		readWith: (JSONCReader jsonc
+				 readLargeNumbersAsInfinity;
+				 yourself)
+		means: { Float infinity }
+		problems: #(  )
 ]
 
 { #category : 'tests' }

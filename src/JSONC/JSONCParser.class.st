@@ -4,6 +4,8 @@ I read the tokens of a text and make the nodes of a JSONCTree. Use a JSONCReader
 I do not call myself for a value inside another one, so the depth of a text costs no stack. `current` is the open array or object, and `pending` holds the entries of all the open ones: an entry goes to its parent when the parent is closed.
 
 A broken text is read to its end when `problemBlock` returns. After a problem I take the token that makes sense as if nothing was missing, and I skip a token that makes no sense.
+
+I also find the numbers and the keys that the options refuse. So a tree without a problem always has a value.
 "
 Class {
 	#name : 'JSONCParser',
@@ -14,8 +16,10 @@ Class {
 		'pending',
 		'needsComma',
 		'depth',
-		'maximumDepth',
-		'comments'
+		'comments',
+		'valueReader',
+		'reader',
+		'keysOfObjects'
 	],
 	#category : 'JSONC-Reading',
 	#package : 'JSONC',
@@ -31,6 +35,50 @@ JSONCParser >> advance [
 		self isComment ] whileTrue: [ comments addLast: (JSONCComment from: start to: stop) ]
 ]
 
+{ #category : 'testing' }
+JSONCParser >> canBeTooLarge [
+	"Most numbers are clearly not, so their value is not computed here. The largest float has 309 digits before its point."
+
+	stop - start >= 308 ifTrue: [ ^ true ].
+	start to: stop do: [ :index |
+			| code |
+			code := (text at: index) asInteger.
+			(code == 101 or: [ code == 69 ]) ifTrue: [ ^ (text at: index + 1) ~~ $- ] ]. "e or E"
+	^ false
+]
+
+{ #category : 'private' }
+JSONCParser >> checkKey [
+
+	| key keys |
+	key := valueReader stringFrom: start to: stop.
+	keys := keysOfObjects at: current ifAbsentPut: [ Set new ].
+	(keys includes: key) ifTrue: [
+			self
+				problem: #duplicateKey
+				detail: key printString
+				from: start
+				to: stop ].
+	keys add: key
+]
+
+{ #category : 'testing' }
+JSONCParser >> checkNumber [
+	"Tell the problem of a number that is too long or too large, and answer whether there is none."
+
+	stop - start >= reader maximumNumberLength ifTrue: [
+			self
+				problem: #numberTooLong
+				detail: reader maximumNumberLength printString
+				from: start
+				to: stop.
+			^ false ].
+	(self canBeTooLarge and: [ (valueReader numberFrom: start to: stop) isInfinite ]) ifFalse: [ ^ true ].
+	reader readsLargeNumbersAsInfinity ifTrue: [ ^ true ].
+	self problem: #numberTooLarge from: start to: stop.
+	^ false
+]
+
 { #category : 'private' }
 JSONCParser >> closeAt: aPosition [
 	"Give the current array or object its entries, and go back to the one around it."
@@ -38,6 +86,7 @@ JSONCParser >> closeAt: aPosition [
 	| before |
 	before := current entriesBefore.
 	current closeAt: aPosition children: (self entriesAfter: before).
+	keysOfObjects ifNotNil: [ :keys | keys removeKey: current ifAbsent: [ ] ].
 	pending removeLast: pending size - before.
 	current := current container.
 	depth := depth - 1.
@@ -94,19 +143,13 @@ JSONCParser >> isAtKey [
 	^ true
 ]
 
-{ #category : 'initialization' }
-JSONCParser >> maximumDepth: anInteger [
-
-	maximumDepth := anInteger
-]
-
 { #category : 'private' }
 JSONCParser >> open: aNodeClass in: aParent [
 
-	depth >= maximumDepth ifTrue: [
+	depth >= reader maximumDepth ifTrue: [
 			(JSONCProblem
 				 kind: #tooDeep
-				 detail: maximumDepth printString
+				 detail: reader maximumDepth printString
 				 in: text
 				 from: start
 				 to: stop) signal ].
@@ -122,6 +165,9 @@ JSONCParser >> open: aNodeClass in: aParent [
 JSONCParser >> parseIn: aTree [
 	"Read the whole text and answer the node of its value, or nil for none."
 
+	reader := aTree reader.
+	valueReader := aTree valueReader.
+	reader refusesDuplicateKeys ifTrue: [ keysOfObjects := IdentityDictionary new ].
 	self advance.
 	root := self readValueIn: aTree.
 	[ current isNil ] whileFalse: [ self readNextEntry ].
@@ -191,6 +237,7 @@ JSONCParser >> readMember [
 	self isAtKey ifFalse: [
 			self problem: #keyExpected from: start to: stop.
 			^ self skipMember ].
+	keysOfObjects ifNotNil: [ self checkKey ].
 	member := JSONCMember from: start to: stop in: current.
 	pending addLast: member.
 	self advance.
@@ -219,11 +266,20 @@ JSONCParser >> readNextEntry [
 ]
 
 { #category : 'parsing' }
+JSONCParser >> readNumberIn: aParent [
+	"A number that the reader refuses is no value."
+
+	self checkNumber ifTrue: [ ^ self read: JSONCNumberNode in: aParent ].
+	self advance.
+	^ nil
+]
+
+{ #category : 'parsing' }
 JSONCParser >> readValueIn: aParent [
 	"Read the value that starts here and answer its node. Only open an array or an object. Answer nil when there is no value here."
 
 	kind == #string ifTrue: [ ^ self read: JSONCStringNode in: aParent ].
-	kind == #number ifTrue: [ ^ self read: JSONCNumberNode in: aParent ].
+	kind == #number ifTrue: [ ^ self readNumberIn: aParent ].
 	kind == #openBrace ifTrue: [ ^ self open: JSONCObjectNode in: aParent ].
 	kind == #openBracket ifTrue: [ ^ self open: JSONCArrayNode in: aParent ].
 	kind == #word ifTrue: [ ^ self readWordIn: aParent ].

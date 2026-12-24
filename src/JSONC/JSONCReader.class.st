@@ -79,7 +79,7 @@ JSONCReader class >> read: aString language: aLanguage [
 
 { #category : 'trees' }
 JSONCReader >> brokenTreeOf: aString [
-	"Answer the places of what can be understood. The tree has all the problems, in the order of the text. A limit is still an error."
+	"Answer the places of what can be understood. The tree has all the problems, in the order of the text. A text that is too large or too deep is still an error."
 
 	^ self brokenTreeOf: aString problems: #(  )
 ]
@@ -174,7 +174,7 @@ JSONCReader >> maximumNumberLength [
 
 { #category : 'options' }
 JSONCReader >> maximumNumberLength: anInteger [
-	"How many characters a number can have. It is checked when its value is read."
+	"How many characters a number can have."
 
 	maximumNumberLength := anInteger
 ]
@@ -243,9 +243,7 @@ JSONCReader >> treeOf: aString onProblem: aBlock [
 	self checkSizeOf: aString in: aString.
 	tree := JSONCTree on: aString reader: self copy.
 	parser := JSONCParser on: aString language: language.
-	parser
-		maximumDepth: maximumDepth;
-		problemBlock: aBlock.
+	parser problemBlock: aBlock.
 	^ tree
 		  root: (parser parseIn: tree) comments: parser comments asArray problems: #(  );
 		  yourself
